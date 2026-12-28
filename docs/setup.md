@@ -10,6 +10,11 @@ cd frontend && cp .env.example .env && npm start
 ```
 Open `http://localhost:5173`. Customers use `/account`; staff use `/admin/login`. Supabase Auth sends the email codes/invitations.
 
+## Supabase Auth email
+In Supabase, open **Authentication → SMTP Settings** and configure a verified sender through Brevo, Resend, or another SMTP provider. In **Authentication → Email Templates**, update both the **Confirm signup** and **Magic Link** templates so the email visibly includes the six-digit token placeholder `{{ .Token }}`. Do not replace it with a client-side token or log it. Set the Auth OTP length to **6 digits** and keep the expiry short (the application expects a five-minute code lifetime).
+
+Customer `/account` requests may create a Supabase user. Staff `/admin/login` requests use `shouldCreateUser: false` and are accepted only for an invited member of the organization; ineligible staff requests return the same generic response without sending a code or revealing staff status.
+
 Tests: `cd backend && npm test`; build: `cd frontend && npm run build`.
 
 ## Deploy

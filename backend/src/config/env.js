@@ -11,5 +11,5 @@ module.exports=(e=process.env)=>{
  const sameSite=e.COOKIE_SAMESITE||'Lax';if(!['Lax','Strict','None'].includes(sameSite))bad('COOKIE_SAMESITE');
  if(sameSite==='None'&&!prod)bad('COOKIE_SAMESITE=None needs production (HTTPS)');
  if(e.TMDB_KEY&&!/^[a-f0-9]{32}$/i.test(e.TMDB_KEY))bad('TMDB_KEY must be the 32-character v3 key');
- return{prod,port,origins,sameSite,tmdbKey:e.TMDB_KEY||'',trustProxy:e.TRUST_PROXY==='1',dataDir:e.DATA_DIR||path.join(__dirname,'../../data'),supabaseUrl:e.SUPABASE_URL||'',supabaseAnonKey:e.SUPABASE_ANON_KEY||'',supabaseServiceRoleKey:e.SUPABASE_SERVICE_ROLE_KEY||''};
+ return{prod,port,origins,sameSite,tmdbKey:e.TMDB_KEY||'',trustProxy:e.TRUST_PROXY==='1',dataDir:e.DATA_DIR||path.join(__dirname,'../../data'),supabaseUrl:e.SUPABASE_URL||'',supabaseAnonKey:e.SUPABASE_ANON_KEY||'',supabaseServiceRoleKey:e.SUPABASE_SERVICE_ROLE_KEY||'',organizationId:e.DEFAULT_ORGANIZATION_ID||''};
 };

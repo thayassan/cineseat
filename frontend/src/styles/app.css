@@ -25,6 +25,7 @@ nav.solid{background:#060914f2}main{padding:0 0 60px;animation:none}main>*:not(.
 .grid{grid-template-columns:repeat(5,1fr)}@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
 .card{border:0;border-radius:6px;transition:transform .3s,box-shadow .3s,opacity .6s,translate .6s}.card:hover{transform:scale(1.06);box-shadow:0 12px 30px #000c}
 .wait{opacity:0;translate:0 30px}button{position:relative;overflow:hidden}
+.shelf .poster,.cards .card2,.scroll .clip{opacity:0;translate:0 24px;transition:opacity .5s ease var(--reveal-delay,0ms),translate .6s cubic-bezier(.22,1,.36,1) var(--reveal-delay,0ms),transform .25s ease}.shelf .poster.is-visible,.cards .card2.is-visible,.scroll .clip.is-visible{opacity:1;translate:0 0}
 .ripple{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:currentColor;pointer-events:none;animation:rip .5s ease-out forwards}@keyframes rip{from{opacity:.4}to{transform:scale(10);opacity:0}}
 .seats .sel{animation:pop .25s}@keyframes pop{50%{transform:scale(1.2)}}
 @media(prefers-reduced-motion:reduce){.hero::before,.ripple{animation:none}}
@@ -38,7 +39,7 @@ nav{gap:8px;align-items:center;cursor:auto;background:linear-gradient(#000c,tran
 .ghost{position:absolute;z-index:-1;top:18%;left:4%;font-size:12vw;font-weight:800;text-transform:uppercase;white-space:nowrap;color:#ffffff14}
 .stage h1{color:var(--accent,#f5d061);font-size:clamp(32px,5vw,58px)}.stage>p{max-width:460px}dl{display:grid;grid-template-columns:90px 1fr;gap:8px;margin:0}dt{color:var(--accent,#f5d061);font-weight:600}dd{margin:0}
 .play{background:var(--accent,#f5d061);color:var(--bg,#141a18);border-color:var(--accent,#f5d061);font-weight:800}
-.rail{display:flex;gap:16px;overflow-x:auto;padding:24px 4px 8px;scroll-snap-type:x proximity}.shelf{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:8px 0 40px}
+.rail{display:flex;gap:16px;overflow-x:auto;padding:24px 4px 8px;scroll-snap-type:x proximity;scroll-behavior:smooth;overscroll-behavior-inline:contain;scrollbar-width:thin}.shelf{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:8px 0 40px}
 .poster{flex:0 0 150px;aspect-ratio:2/3;scroll-snap-align:start;display:flex;align-items:flex-end;justify-content:center;text-align:center;border-radius:16px;padding:12px;font-weight:800;text-transform:uppercase;background:linear-gradient(transparent 50%,#000d),var(--art) 70% center/cover;transition:translate .5s,opacity .5s,transform .25s,border-color .25s}
 .rail .poster.sel{transform:translateY(-16px);border:2px solid var(--accent,#f5d061)}.shelf .poster:hover{transform:scale(1.05)}
 .steps .on{border-color:var(--accent,#f5d061)}main>.bar{background:#1f2724}main>.screen{border-color:var(--accent,#f5d061);margin-left:auto;margin-right:auto}.main{background:var(--accent,#f5d061);border-color:var(--accent,#f5d061)}
@@ -61,7 +62,7 @@ main>.stage{margin:0;padding-top:110px}
 :root{--accent:#4fd1c5;--bg:#0e1a2b}nav,nav.solid{background:#132238;backdrop-filter:none}main>:first-child:not(.hero){padding-top:100px}
 main>.welcome{margin:0;padding:130px 5% 48px;background:linear-gradient(90deg,#0e3a5fee,#0e3a5f77),var(--art) center/cover}.welcome form{display:flex;background:#fff;border-radius:30px;padding:4px;max-width:900px}.welcome input{flex:1;min-width:0;border:0;color:#111;background:none}.welcome form button{border-radius:30px}
 .head{display:flex;flex-wrap:wrap;gap:20px;align-items:center}.pills{display:inline-flex;flex-wrap:wrap;border:1px solid var(--accent);border-radius:30px}.pills button{border:0;border-radius:30px;padding:6px 18px}.pills .on{background:var(--accent);color:#0e1a2b;font-weight:800}.pills.wrap{display:flex;gap:8px;border:0}.pills.wrap button{border:1px solid #ffffff40}
-.scroll{display:flex;gap:18px;overflow-x:auto;padding-bottom:14px}.cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.scroll{display:flex;gap:18px;overflow-x:auto;padding-bottom:14px;scroll-behavior:smooth;overscroll-behavior-inline:contain;scrollbar-width:thin}.cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .card2{flex:0 0 160px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;padding:0;border-radius:10px;background:#15243a;border-color:#ffffff1f}.card2 img{width:100%;aspect-ratio:2/3;object-fit:cover;object-position:70% center}.card2 b,.card2 small{padding:6px 10px}.card2 small{color:#9fb0c8}
 .clip{flex:0 0 280px;border:0;padding:0}.clip span{display:grid;place-items:center;aspect-ratio:16/9;font-size:40px;border-radius:10px;background:linear-gradient(#0004,#0004),var(--art) center/cover}.clip b{display:block;padding:8px}
 .browse{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px}aside{background:#15243a;border:1px solid #ffffff1f;border-radius:10px;padding:16px;align-self:start}aside label{display:block;margin-bottom:14px}aside select,aside input{display:block;width:100%}
@@ -83,6 +84,7 @@ button:not(:disabled):hover{background-image:radial-gradient(120px circle at var
 .bar .sum{flex:1}.saved{display:flex;flex-direction:column;gap:8px}
 @media(max-width:600px){main>.bar{flex-wrap:wrap}.bar .main{flex:1 0 100%}}
 @media(hover:none){button:hover{background-image:none}}
+@media(prefers-reduced-motion:reduce){.shelf .poster,.cards .card2,.scroll .clip,.shelf .poster.is-visible,.cards .card2.is-visible,.scroll .clip.is-visible{opacity:1;translate:0;transition:none}.rail,.scroll{scroll-behavior:auto}}
 #app:has(.bar) .steps button{display:none}
 .admin-shell{min-height:100vh;padding:120px 5% 60px;background:linear-gradient(135deg,#0e1a2b,#102f42)}.admin-card{max-width:1100px;margin:auto;padding:32px;border:1px solid #ffffff2b;border-radius:24px;background:#ffffff12;backdrop-filter:blur(20px)}.eyebrow{color:var(--accent);letter-spacing:.14em}.admin-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}.admin-list{display:grid;gap:10px;margin-top:20px}.admin-list article{display:flex;gap:16px;align-items:center;padding:16px;border:1px solid #ffffff1f;border-radius:14px;background:#ffffff0b}.admin-list article span{color:#b9bdc9;flex:1}.admin-card label{display:grid;gap:6px;margin:12px 0}.admin-card textarea{min-height:100px;font:inherit;color:inherit;background:#ffffff0b;border:1px solid #ffffff33;padding:12px;border-radius:10px}
 nav button:not(#x){border-radius:0!important}.pills button:not(.on):not(#x){background:none!important;border-color:transparent!important;backdrop-filter:none}.pills.wrap button:not(.on):not(#x){border-color:#ffffff40!important}

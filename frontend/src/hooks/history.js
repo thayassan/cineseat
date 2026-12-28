@@ -12,4 +12,5 @@ async function restore(st){restoring=true;S=st.S;
 addEventListener('popstate',e=>e.state&&restore(e.state));
 app.addEventListener('input',()=>save(true));app.addEventListener('click',()=>setTimeout(()=>save(true)));
 let kept;try{kept=JSON.parse(sessionStorage.getItem('cs2'))}catch{}
-if(kept){last=kept.last;kept.list.forEach(i=>list.add(i));restore(kept.st)}else{home();save(true)}
+function catalogueLoading(){app.innerHTML='<section class="catalogue-loading" aria-live="polite"><div class="loading-hero"></div><div class="loading-row"><i></i><i></i><i></i><i></i></div><p>Loading films…</p></section>'}
+if(kept){last=kept.last;kept.list.forEach(i=>list.add(i));restore(kept.st)}else{catalogueLoading();catalogReady.then(()=>{home();save(true)}).catch(()=>{app.innerHTML='<section class="catalogue-error"><h1>Unable to load films</h1><p>Please check your connection and try again.</p><button class="play" onclick="location.reload()">Try again</button></section>'})}

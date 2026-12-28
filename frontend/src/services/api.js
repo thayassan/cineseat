@@ -1,6 +1,7 @@
 const C=window.core,app=document.getElementById('app');let S;const demo=false;
 const q=s=>app.querySelector(s);
 const API=window.APP_CONFIG.API_URL.replace(/\/$/,'');
+const catalogReady=api('/api/catalog').then(r=>{if(!r.films)throw new Error(r.error||'Catalogue unavailable');C.films.splice(0,C.films.length,...r.films);if(r.shows?.length)C.shows.splice(0,C.shows.length,...r.shows.map(s=>({id:s.id,time:s.time_label,hall:s.hall_id,film:s.film_id})));if(r.halls?.length)Object.assign(C.halls,Object.fromEntries(r.halls.map(h=>[h.id,h.rows])));return r});
 // Returns the data on success, or {error}. The server sends {success,data,error}.
 async function api(url,body){
  try{const r=await fetch(API+url,{credentials:'include',...(body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});

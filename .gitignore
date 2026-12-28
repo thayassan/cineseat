@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+data/
+bookings.json
+users.json
+*.log
+.DS_Store
+frontend/public/posters/*.jpg

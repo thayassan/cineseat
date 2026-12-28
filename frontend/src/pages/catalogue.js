@@ -18,4 +18,4 @@ raw.film=id=>{const f=C.films.find(f=>f.id==id)||C.films[0];id=f.id;nav('movies'
 <h2>Showtimes today</h2><div class="row">${C.shows.map(s=>`<button class="play" onclick="pick('${id}','${s.id}')">${s.time}<small data-left="${s.id}">From LKR 1,100</small></button>`).join('')}</div>
 <h2>Top Cast</h2><div class="scroll">${cast.map(n=>`<div class="person"><span>${n.split(' ').map(w=>w[0]).join('').slice(0,2)}</span><b>${n}</b></div>`).join('')}</div><h2>More Like This</h2><div class="scroll">${C.films.filter(x=>x.id!=id).map(card).join('')}</div>`;
  C.shows.forEach(async s=>{const t=(await api('/api/taken?key='+id+'-'+s.id+'-'+C.today())).taken,el=q(`[data-left="${s.id}"]`);if(el)el.textContent=`${C.seats(s.hall).length-t.length} seats • from LKR 1,100`});scrollTo(0,0)};
-if(['home','movies','film'].includes(view.v)){restoring=true;window[view.v](view.a);restoring=false}
+// Initial rendering is owned by history.js after catalogReady resolves.

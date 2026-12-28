@@ -16,5 +16,5 @@ window.film=id=>{if(restoring||calm||!document.startViewTransition)return openFi
  const src=[...app.querySelectorAll('.poster')].find(p=>p.getAttribute('onclick')==`film('${id}')`)||q('.stage');
  if(src)src.style.viewTransitionName='hero';
  document.startViewTransition(()=>{if(src)src.style.viewTransitionName='';openFilm(id);q('.stage').style.viewTransitionName='hero'}).finished.finally(()=>{const st=q('.stage');if(st)st.style.viewTransitionName=''})};
-api('/api/films').then(r=>{if(!r.films)return;C.films.splice(0,C.films.length,...r.films);
+api('/api/catalog').then(r=>{if(!r.films)return;C.films.splice(0,C.films.length,...r.films);if(r.shows?.length){C.shows.splice(0,C.shows.length,...r.shows.map(s=>({id:s.id,time:s.time_label,hall:s.hall_id,film:s.film_id})))}if(r.halls?.length){Object.assign(C.halls,Object.fromEntries(r.halls.map(h=>[h.id,h.rows])))}
  if(['home','movies','film'].includes(view.v)){restoring=true;window[view.v](C.films.some(f=>f.id==view.a)?view.a:view.v=='film'?C.films[0].id:undefined);restoring=false}});

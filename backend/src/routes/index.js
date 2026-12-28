@@ -4,6 +4,7 @@ module.exports=async ctx=>{const{req,res,url,cfg,limit}=ctx,route=req.method+' '
  limit(cfg,req,'all',300,60000);
  if(route==='GET /api/health')return ok(res,{status:'ok'});
  if(route==='GET /api/films')return ok(res,{films:films.list()});
+ if(route==='GET /api/catalog'){const [{data:fs},{data:hs},{data:ss}]=await Promise.all([ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true),ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active',true),ctx.supabase.db.from('shows').select('id,film_id,hall_id,show_date,time_label').eq('active',true).eq('cancelled',false)]);return ok(res,{films:fs||films.list(),halls:hs||[],shows:ss||[]})}
  if(route==='GET /api/taken')return booking.taken(ctx);
  if(route==='POST /api/book'){limit(cfg,req,'book',20,600000);return booking.book(ctx)}
  if(url.pathname.startsWith('/api/admin/'))return admin(ctx);

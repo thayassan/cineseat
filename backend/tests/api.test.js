@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert'),app=require('../src/app'),loadEnv=require('../src/config/env');
+const {checkinError}=require('../src/utils/checkin');
 const cfg=loadEnv({...process.env,NODE_ENV:'test'});
 test('API boundary: health, CORS, auth and admin protection',async t=>{
  const server=app(cfg).listen(0);t.after(()=>server.close());
@@ -13,4 +14,12 @@ test('production settings are validated',()=>{
  assert.throws(()=>loadEnv({NODE_ENV:'production'}));
  assert.throws(()=>loadEnv({NODE_ENV:'production',FRONTEND_ORIGINS:'*'}));
  assert.throws(()=>loadEnv({TMDB_KEY:'wrong'}));
+});
+test('ticket check-in rules',()=>{
+ const today='2026-12-28';
+ assert.equal(checkinError({cancelled:false,checked_in_at:null},today,today),null);
+ assert.equal(checkinError(null,today,today),'Ticket not found.');
+ assert.equal(checkinError({cancelled:true},today,today),'This booking was cancelled.');
+ assert.equal(checkinError({cancelled:false,checked_in_at:'now'},today,today),'This ticket has already been checked in.');
+ assert.equal(checkinError({cancelled:false,checked_in_at:null},'2026-12-29',today),'This ticket can only be checked in on its show date.');
 });

@@ -1,14 +1,18 @@
 # Setup (Node 18 or newer)
-## Run locally (two Terminal windows)
-    cd backend && cp .env.example .env && npm start
-    cd frontend && cp .env.example .env && npm start
-Put TMDB_KEY in backend/.env only. Open http://localhost:5173. Sign-in codes appear in the backend window.
-Tests: cd backend && npm test
+
+## Supabase
+Create a Supabase project and apply every SQL file in `backend/supabase/migrations` in filename order. Put the project URL, anon/publishable key, service-role key, TMDB key, and organization ID in `backend/.env` only. Never commit `.env` or expose the service-role key to the frontend.
+
+## Run locally
+```sh
+cd backend && cp .env.example .env && npm start
+cd frontend && cp .env.example .env && npm start
+```
+Open `http://localhost:5173`. Customers use `/account`; staff use `/admin/login`. Supabase Auth sends the email codes/invitations.
+
+Tests: `cd backend && npm test`; build: `cd frontend && npm run build`.
 
 ## Deploy
-Backend (a Node host with a persistent disk): root folder backend, start `npm start`, health check /api/health.
-Set NODE_ENV=production, FRONTEND_ORIGINS=https://your-site, TMDB_KEY, TRUST_PROXY=1, DATA_DIR=(persistent disk). Run one instance only.
-Frontend (a static host): root folder frontend, build `npm run build`, publish dist. Set API_URL=https://your-api.
+Run the backend on a Node host with `NODE_ENV=production`, a specific `FRONTEND_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_KEY`, and `TRUST_PROXY=1`. Publish the frontend `dist/` directory with `API_URL=https://your-api`.
 
-Cookies: Safari blocks cross-site cookies. Use one domain (www.example.com and api.example.com), or proxy /api through the frontend host and build with API_URL empty.
-Email sign-in is switched off in production until an email service is added.
+Use one site/proxy domain where possible. Cross-site cookies require correct HTTPS, SameSite and CORS settings.

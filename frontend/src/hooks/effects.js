@@ -16,4 +16,4 @@ window.film=id=>{if(restoring||calm||!document.startViewTransition)return openFi
  const src=[...app.querySelectorAll('.poster')].find(p=>p.getAttribute('onclick')==`film('${id}')`)||q('.stage');
  if(src)src.style.viewTransitionName='hero';
  document.startViewTransition(()=>{if(src)src.style.viewTransitionName='';openFilm(id);q('.stage').style.viewTransitionName='hero'}).finished.finally(()=>{const st=q('.stage');if(st)st.style.viewTransitionName=''})};
-catalogReady.then(()=>{if(['home','movies','film'].includes(view.v)){restoring=true;window[view.v](C.films.some(f=>f.id==view.a)?view.a:view.v=='film'?C.films[0].id:undefined);restoring=false}}).catch(()=>{});
+catalogReady.then(()=>{if(location.pathname==='/'&&['home','movies','film'].includes(view.v)){restoring=true;window[view.v](C.films.some(f=>f.id==view.a)?view.a:view.v=='film'?C.films[0].id:undefined);restoring=false}}).catch(()=>{});

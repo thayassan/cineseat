@@ -3,8 +3,8 @@ const admin=require('../controllers/admin');
 module.exports=async ctx=>{const{req,res,url,cfg,limit}=ctx,route=req.method+' '+url.pathname;
  limit(cfg,req,'all',300,60000);
  if(route==='GET /api/health')return ok(res,{status:'ok'});
- if(route==='GET /api/films')return ok(res,{films:films.list()});
- if(route==='GET /api/catalog'){const [{data:fs},{data:hs},{data:ss}]=await Promise.all([ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true),ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active',true),ctx.supabase.db.from('shows').select('id,film_id,hall_id,show_date,time_label').eq('active',true).eq('cancelled',false)]);return ok(res,{films:fs||films.list(),halls:hs||[],shows:ss||[]})}
+ if(route==='GET /api/films'){const {data,error}=await ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true);return ok(res,{films:error||!data?.length&&!cfg.prod?films.list():data||[]})}
+ if(route==='GET /api/catalog'){const [{data:fs,error:fe},{data:hs,error:he},{data:ss,error:se}]=await Promise.all([ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true),ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active',true),ctx.supabase.db.from('shows').select('id,film_id,hall_id,show_date,time_label').eq('active',true).eq('cancelled',false)]);return ok(res,{films:fe||!fs?.length&&!cfg.prod?films.list():fs||[],halls:hs||[],shows:ss||[],error:fe||he||se? 'Catalogue is temporarily unavailable.':null})}
  if(route==='GET /api/taken')return booking.taken(ctx);
  if(route==='POST /api/book'){limit(cfg,req,'book',20,600000);return booking.book(ctx)}
  if(url.pathname.startsWith('/api/admin/'))return admin(ctx);

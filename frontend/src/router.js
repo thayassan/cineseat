@@ -4,6 +4,13 @@ const routePath=()=>location.pathname.replace(/\/+$/,'')||'/';
 const route=()=>{
  const p=routePath();
  if(p==='/admin'||p==='/admin/login'||p.startsWith('/admin/'))return window.admin();
+ if(/^\/movies\/[^/]+$/.test(p))return window.customerMovieDetails();
+ if(p==='/checkout')return window.checkoutPage();
+ if(/^\/ticket\/[^/]+$/.test(p))return window.ticketPage();
+ if(p==='/help')return window.customerHelp();
+ if(p==='/terms')return window.customerPolicy('Terms of service');
+ if(p==='/privacy')return window.customerPolicy('Privacy policy');
+ if(p==='/refund-policy')return window.customerPolicy('Refund policy');
  if(p==='/account')return window.account();
  if(p==='/movies')return window.movies();
  if(p==='/my-list')return window.myList();

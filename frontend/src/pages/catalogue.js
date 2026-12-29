@@ -5,7 +5,7 @@ const sriLankanLanguages=['English','Tamil','Sinhala'];
 const card=f=>`<button class="card2" onclick="film('${f.id}')"><img ${imageAttrs(f)}><b>${f.title}</b><small>${f.meta.split(' • ').slice(0,2).join(' • ')}</small></button>`;
 function trailerFor(id){const f=C.films.find(f=>f.id==id);if(f.trailer)open('https://www.youtube.com/watch?v='+f.trailer,'_blank','noopener');else{const m=q('#tmsg');m.textContent='No trailer is available for '+f.title+' yet.'}}
 function row(lang,b){q('#now').innerHTML=C.films.filter(f=>!lang||part(f,1)==lang).map(card).join('');b?.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b))}
-raw.home=()=>{nav('home');const f=C.films[0];
+raw.home=()=>{nav('home');if(!C.films.length)return staticPage('Now showing','<p>No films available yet.</p>');const f=C.films[0];
  app.innerHTML=`<section class="welcome" style="${bg(f)}"><h1>Welcome.</h1><p>Find a film and book your seat.</p><form onsubmit="event.preventDefault();movies();q('#find').value=this.t.value;filter()"><input name="t" aria-label="Search films" placeholder="Search for a movie"><button class="play">Search</button></form></section>
 <div class="head"><h2>Now Showing</h2><div class="pills"><button class="on" onclick="row('',this)">All</button>${sriLankanLanguages.map(l=>`<button onclick="row('${l}',this)">${l}</button>`).join('')}</div></div><div class="scroll" id="now"></div>
 <h2>Latest Trailers</h2><div class="scroll">${C.films.map(f=>`<button class="clip" onclick="trailerFor('${f.id}')"><span style="${bg(f)}">▶</span><b>${f.title}</b></button>`).join('')}</div><p id="tmsg" role="status"></p>`+homeMore();row('');scrollTo(0,0)};

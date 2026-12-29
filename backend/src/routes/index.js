@@ -1,21 +1,70 @@
-const booking=require('../controllers/booking'),account=require('../controllers/account'),films=require('../services/films'),{ok,HttpError}=require('../utils/respond');
-const admin=require('../controllers/admin');
-const payhere=require('../controllers/payhere');
-const ticket=require('../controllers/ticket');
-module.exports=async ctx=>{const{req,res,url,cfg,limit}=ctx,route=req.method+' '+url.pathname;
- limit(cfg,req,'all',300,60000);
- if(route==='GET /api/health')return ok(res,{status:'ok'});
- if(route==='GET /api/tenant'){
-   const {data,error}=await ctx.supabase.db.rpc('cinema_identity',{p_org:cfg.organizationId});
-   return ok(res,{organization:data||null,error:error?'Organization unavailable.':null});
- }
- if(route==='GET /api/films'){const {data,error}=await ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true).eq('organization_id',cfg.organizationId);return ok(res,{films:error||!data?.length&&!cfg.prod?films.list():data||[]})}
- if(route==='GET /api/catalog'){const org=cfg.organizationId;if(!org)throw new HttpError(503,'Configure the default cinema.');let fq=ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true),hq=ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active',true),sq=ctx.supabase.db.from('shows').select('id,film_id,hall_id,show_date,time_label').eq('active',true).eq('cancelled',false);if(org){fq=fq.eq('organization_id',org);hq=hq.eq('organization_id',org);sq=sq.eq('organization_id',org)}const [{data:fs,error:fe},{data:hs,error:he},{data:ss,error:se}]=await Promise.all([fq,hq,sq]);const dbFilms=fs||[];return ok(res,{films:fe||!dbFilms.length&&!cfg.prod?films.list():dbFilms,halls:hs||[],shows:ss||[],error:fe||he||se? 'Catalogue is temporarily unavailable.':null})}
- if(route==='GET /api/taken')return booking.taken(ctx);
- if(route==='POST /api/book'){limit(cfg,req,'book',20,600000);return booking.book(ctx)}
- if(route==='POST /api/payhere/checkout'){limit(cfg,req,'payhere',20,600000);return payhere.checkout(ctx)}
- if(req.method==='GET'&&url.pathname.startsWith('/api/ticket/'))return ticket(ctx,url.pathname.split('/').pop());
- if(url.pathname.startsWith('/api/admin/'))return admin(ctx);
- const a=/^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|delete)$/.exec(route);
- if(a){if(a[1]==='code'||a[1]==='verify')limit(cfg,req,'auth',15,600000);return account(ctx,a[1])}
- throw new HttpError(404,'Not found.')};
+const booking = require('../controllers/booking'),
+  account = require('../controllers/account'),
+  films = require('../services/films'),
+  { ok, HttpError } = require('../utils/respond');
+const admin = require('../controllers/admin');
+const payhere = require('../controllers/payhere');
+const ticket = require('../controllers/ticket');
+module.exports = async (ctx) => {
+  const { req, res, url, cfg, limit } = ctx,
+    route = req.method + ' ' + url.pathname;
+  limit(cfg, req, 'all', 300, 60000);
+  if (route === 'GET /api/health') return ok(res, { status: 'ok' });
+  if (route === 'GET /api/tenant') {
+    const { data, error } = await ctx.supabase.db.rpc('cinema_identity', { p_org: cfg.organizationId });
+    return ok(res, { organization: data || null, error: error ? 'Organization unavailable.' : null });
+  }
+  if (route === 'GET /api/films') {
+    const { data, error } = await ctx.supabase.db
+      .from('films')
+      .select('*')
+      .eq('hidden', false)
+      .eq('active', true)
+      .eq('organization_id', cfg.organizationId);
+    return ok(res, { films: error || (!data?.length && !cfg.prod) ? films.list() : data || [] });
+  }
+  if (route === 'GET /api/catalog') {
+    const org = cfg.organizationId;
+    if (!org) throw new HttpError(503, 'Configure the default cinema.');
+    let fq = ctx.supabase.db.from('films').select('*').eq('hidden', false).eq('active', true),
+      hq = ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active', true),
+      sq = ctx.supabase.db
+        .from('shows')
+        .select('id,film_id,hall_id,show_date,time_label')
+        .eq('active', true)
+        .eq('cancelled', false);
+    if (org) {
+      fq = fq.eq('organization_id', org);
+      hq = hq.eq('organization_id', org);
+      sq = sq.eq('organization_id', org);
+    }
+    const [{ data: fs, error: fe }, { data: hs, error: he }, { data: ss, error: se }] =
+      await Promise.all([fq, hq, sq]);
+    const dbFilms = fs || [];
+    return ok(res, {
+      films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
+      halls: hs || [],
+      shows: ss || [],
+      error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,
+    });
+  }
+  if (route === 'GET /api/taken') return booking.taken(ctx);
+  if (route === 'POST /api/book') {
+    limit(cfg, req, 'book', 20, 600000);
+    return booking.book(ctx);
+  }
+  if (route === 'POST /api/payhere/checkout') {
+    limit(cfg, req, 'payhere', 20, 600000);
+    return payhere.checkout(ctx);
+  }
+  if (req.method === 'GET' && url.pathname.startsWith('/api/ticket/'))
+    return ticket(ctx, url.pathname.split('/').pop());
+  if (url.pathname.startsWith('/api/admin/')) return admin(ctx);
+  const a = /^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|cancel)$/.exec(route);
+  if (a) {
+    if (req.method === 'GET' && a[1] !== 'me') throw new HttpError(405, 'Use POST.');
+    if (a[1] === 'code' || a[1] === 'verify') limit(cfg, req, 'auth', 15, 600000);
+    return account(ctx, a[1]);
+  }
+  throw new HttpError(404, 'Not found.');
+};

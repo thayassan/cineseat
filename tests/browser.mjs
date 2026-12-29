@@ -5,11 +5,11 @@ import { fixture } from './fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomInt } from 'node:crypto';
 import { Readable } from 'node:stream';
 import admin from '../backend/src/controllers/admin.js';
 
-test('staff browser checks', async (t) => {
+test('role access, counter sale, admission, manager and owner controls, phone checkout and ticket', async (t) => {
   const { org, ids, users, root } = await fixture(t);
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({ executablePath: existsSync(chrome) ? chrome : undefined });
@@ -20,6 +20,22 @@ test('staff browser checks', async (t) => {
   page.on('pageerror', (err) => errors.push(err.name + ': ' + err.message));
   page.on('dialog', (dialog) => dialog.accept());
   let user = 2;
+  const challenge = String(randomInt(100000, 1000000));
+  const publicData = async () => {
+    const result = {};
+    for (const name of ['films', 'halls', 'shows'])
+      result[name] = (
+        await root.query(
+          'select *' +
+            (name === 'shows' ? ',show_date::text as show_date' : '') +
+            ' from ' +
+            name +
+            ' where active and organization_id=$1',
+          [org],
+        )
+      ).rows;
+    return result;
+  };
   await page.route('**/*', async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
@@ -43,8 +59,47 @@ test('staff browser checks', async (t) => {
       'Access-Control-Allow-Methods': 'GET,POST',
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
-    if (!path.startsWith('/api/admin/'))
-      return route.fulfill({ headers, json: { success: true, data: { films: [] } } });
+    if (!path.startsWith('/api/admin/')) {
+      const ok = (data) => route.fulfill({ headers, json: { success: true, data } });
+      const deny = () =>
+        route.fulfill({ headers, status: 401, json: { success: false, error: 'Please sign in.' } });
+      if (path === '/api/catalog') return ok(await publicData());
+      if (path === '/api/tenant') return ok({});
+      if (path === '/api/taken') {
+        const taken = (
+          await root.query('select seat_availability($1,$2) taken', [org, url.searchParams.get('show')])
+        ).rows[0].taken;
+        return ok({ taken });
+      }
+      if (path === '/api/account/code') return ok({ sent: true });
+      if (path === '/api/account/verify' && request.postDataJSON().code === challenge) {
+        user = 3;
+        return ok({ ok: true });
+      }
+      if (user < 0) return deny();
+      if (path === '/api/account/me') return ok({ email: 'person3@example.invalid', bookings: [] });
+      if (path === '/api/book') {
+        const b = request.postDataJSON();
+        return ok(
+          (
+            await users[user].query('select create_booking($1,$2,$3,$4,$5,null) b', [
+              b.film,
+              b.show,
+              b.adult,
+              b.child,
+              b.seats,
+            ])
+          ).rows[0].b,
+        );
+      }
+      if (path.startsWith('/api/ticket/')) {
+        const b = (await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)]))
+          .rows[0].b;
+        if (!b) return deny();
+        return ok(b);
+      }
+      return deny();
+    }
     const c = users[user];
     const client = {
       auth: { getUser: async () => ({ data: { user: { id: ids[user] } } }) },
@@ -113,6 +168,16 @@ test('staff browser checks', async (t) => {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const field = (name) => page.locator('[name="' + name + '"]').first();
   const check = async () => {
+    if (
+      process.env.STAFF_PREVIEW &&
+      /\/admin(\/sales|\/pricing)?$/.test(page.url()) &&
+      (await page.locator('.desk').count())
+    ) {
+      const pageName = new URL(page.url()).pathname.split('/').at(-1);
+      await page.screenshot({
+        path: process.env.STAFF_PREVIEW + '/' + pageName + '-' + page.viewportSize().width + '.png',
+      });
+    }
     assert.equal(await page.locator('[role=alert]').count(), 0, page.url());
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
@@ -262,4 +327,97 @@ test('staff browser checks', async (t) => {
   assert.equal(rows.length, 1);
   assert.ok(!('code' in rows[0]));
   await check();
+
+  user = -1;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const go = (p) => page.goto('http://localhost:5173' + p);
+  await go('/');
+  await page.getByRole('heading', { name: 'Welcome.' }).waitFor();
+  await page.getByRole('button', { name: 'Movies', exact: true }).first().click();
+  await page.locator('.card2').filter({ hasText: 'The Last Ferry' }).first().click();
+  await page.locator('[data-left]').first().waitFor();
+  await page.reload();
+  await page.locator('[data-left]').first().click();
+  await page.locator('[data-seat=B1]').click();
+  await page.locator('[data-seat=B2]').click();
+  await button('Continue').click();
+  await page.reload();
+  await page.getByText('2 of 2 seats B1, B2', { exact: false }).waitFor();
+  await button('Confirm (test booking)').click();
+  await page.locator('#em').fill('person3@example.invalid');
+  await button('Send code').click();
+  await page.locator('#otp').fill(challenge);
+  await button('Sign in').click();
+  await page.waitForURL('**/checkout');
+  await page.getByText('2 of 2 seats B1, B2', { exact: false }).waitFor();
+  await button('Confirm (test booking)').click();
+  await page.waitForURL('**/booking/result');
+  await page.getByRole('link', { name: 'Open ticket' }).click();
+  await page.reload();
+  await page.locator('.receipt').waitFor();
+  await page.getByText(/Seats B1, B2/).waitFor();
+  await page.goBack();
+  await page.locator('.receipt').waitFor();
+  await check();
+  for (const path of ['/terms', '/privacy', '/help', '/refund-policy']) {
+    await go(path);
+    await page.getByText('DRAFT FOR REVIEW').waitFor();
+    await check();
+  }
+
+  const shared = ['', '/bookings', '/check-in'];
+  const management = [
+    ...shared,
+    '/films',
+    '/halls',
+    '/shows',
+    '/pricing',
+    '/customers',
+    '/reports',
+    '/audit-logs',
+  ];
+  const owner = [
+    ...management,
+    '/staff',
+    '/settings',
+    '/branding',
+    '/security',
+    '/data-export',
+    '/billing',
+    '/subscription',
+    '/integrations',
+    '/delete-organization',
+  ];
+  const counter = [...shared, '/sales'];
+  const expected = [owner, management, counter, []];
+  for (const [i, allowed] of expected.entries()) {
+    user = i;
+    for (const path of [...owner, '/sales']) {
+      await visit('/admin' + path);
+      const permitted = allowed.includes(path);
+      assert.equal(
+        await page.locator('.desk-links').count(),
+        Number(permitted),
+        'user ' + i + ' route ' + path,
+      );
+      if (!permitted) {
+        await page.getByText('Access denied').waitFor();
+        continue;
+      }
+      const links = await page
+        .locator('.desk-links a')
+        .evaluateAll((links) => links.map((a) => a.pathname));
+      assert.deepEqual(links.sort(), allowed.map((path) => '/admin' + path).sort());
+      await check();
+      await page.reload();
+      await page.locator('[aria-current="page"]').waitFor();
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '/admin' + path);
+      await page.getByRole('link', { name: path ? 'Dashboard' : 'Bookings', exact: true }).click();
+      await page.waitForURL('**/admin' + (path ? '' : '/bookings'));
+      await page.goBack();
+      await page.locator('[aria-current="page"]').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/admin' + path);
+      await check();
+    }
+  }
 });

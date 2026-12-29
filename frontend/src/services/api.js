@@ -19,8 +19,11 @@ const catalogReady = api('/api/catalog').then((r) => {
   if (r.halls?.length) Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
   return r;
 });
+catalogReady.catch(()=>{}); // Staff pages work independently of the public catalogue.
 function applyBrand(o) {
   if (!o) return;
+  C.cinema=o.name;
+  document.querySelectorAll('[data-cinema]').forEach(el=>el.textContent=o.name);
   document.documentElement.style.setProperty('--accent', o.primary_color);
   document.documentElement.style.setProperty('--bg', o.secondary_color);
   document.title = o.name + ' · CineSeat';

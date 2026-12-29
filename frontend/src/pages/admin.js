@@ -246,7 +246,8 @@ async function loadDesk(access, message = '') {
       page === '/admin' ? 'dashboard' : page === '/admin/check-in' ? 'access' : page.slice(7),
     );
     if (!content.isConnected) return;
-    if (data.status === 403 || data.status === 401) return admin();
+    if (data.status === 403) return adminDenied();
+    if (data.status === 401) return adminLogin();
     if (data.error) {
       content.innerHTML = `<p role="alert">${esc(data.error)}</p>`;
       return;

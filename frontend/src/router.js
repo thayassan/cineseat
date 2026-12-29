@@ -1,25 +1,31 @@
-// Single entry router. Page modules expose render functions; startup code must not
-// choose a page independently of the current URL.
-const routePath=()=>location.pathname.replace(/\/+$/,'')||'/';
-const route=async()=>{
- const p=routePath();
- if(p==='/admin'||p==='/admin/login'||p.startsWith('/admin/'))return window.admin();
- if(!['/account','/help','/terms','/privacy','/refund-policy'].includes(p)&&!p.startsWith('/ticket/')){
-  try{await catalogReady}catch{return staticPage('Catalogue unavailable','<a href="/">Try again</a>')}
-  if(routePath()!==p)return;
- }
- if(/^\/movies\/[^/]+$/.test(p))return window.customerMovieDetails();
- if(p==='/checkout')return window.checkoutPage();
- if(/^\/ticket\/[^/]+$/.test(p))return window.ticketPage();
- if(p==='/help')return window.customerHelp();
- if(p==='/terms')return window.customerPolicy('Terms of service');
- if(p==='/privacy')return window.customerPolicy('Privacy policy');
- if(p==='/refund-policy')return window.customerPolicy('Refund policy');
- if(p==='/account')return window.account();
- if(p==='/movies')return window.movies();
- if(p==='/my-list')return window.myList();
- if(p==='/')return window.home();
- return window.home();
-};
-addEventListener('popstate',route);
+const routePath = () => location.pathname.replace(/\/+$/, '') || '/';
+async function route() {
+  const p = routePath();
+  if (p === '/admin' || p.startsWith('/admin/')) return admin();
+  if (p === '/booking/result') return ticketPage(true);
+  if (/^\/ticket\/[^/]+$/.test(p)) return ticketPage();
+  if (p === '/help') return customerHelp();
+  if (p === '/terms') return customerPolicy('Terms of service');
+  if (p === '/privacy') return customerPolicy('Privacy policy');
+  if (p === '/refund-policy') return customerPolicy('Refund policy');
+  if (p === '/account') return account();
+  catalogueLoading();
+  try {
+    await catalogReady;
+  } catch {
+    return staticPage('Catalogue unavailable', '<a href="/">Try again</a>');
+  }
+  if (routePath() !== p) return;
+  if (p === '/checkout') return checkoutPage();
+  if (/^\/movies\/[^/]+$/.test(p)) {
+    if (history.state?.v === 'draw' && S && p === '/movies/' + encodeURIComponent(S.film))
+      return checkoutPage(true);
+    return customerMovieDetails();
+  }
+  if (p === '/movies') return movies();
+  if (p === '/my-list') return myList();
+  if (p === '/') return home();
+  return staticPage('Page not found', '<a href="/">Home</a>');
+}
+addEventListener('popstate', route);
 route();

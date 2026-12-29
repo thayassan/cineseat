@@ -50,7 +50,15 @@ test('manager scheduling, prices, customers, reports, cancellation and scoped hi
     2,
   );
   const next = (await buy()).rows[0].b;
-  await run('cancel', { id: next.id });
+  await root.query(
+    "update shows set show_date=cs.today()+1,starts_at=now()+interval '1 day',ends_at=now()+interval '1 day 2 hours' where id=$1",
+    [show],
+  );
+  await assert.rejects(
+    users[4].query('select cancel_test_booking($1)', [next.code]),
+    /cannot be cancelled/,
+  );
+  await customer.query('select cancel_test_booking($1)', [next.code]);
   await run('show', { action: 'cancel', id: show });
   await run('film', { action: 'archive', id: film });
   await run('hall', { action: 'archive', id: hall });

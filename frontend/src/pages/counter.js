@@ -116,7 +116,7 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
     const tickets = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), String(n)]);
     area.innerHTML = staffForm(
       'sell',
-      `<div class="desk-fields">${selectField('adult', 'Adults', tickets, '1')}${selectField('child', 'Children', tickets, '0')}</div>
+      `<p class="sale-show"><strong>${esc(s.title)}</strong> · ${esc(s.name)}<br>${esc(s.show_date)} · ${esc(s.time_label)}</p><div class="desk-fields">${selectField('adult', 'Adults', tickets, '1')}${selectField('child', 'Children', tickets, '0')}</div>
     <p>Choose adult seats first, then child seats. Up to eight per sale.</p>
     <div class="map"><div class="seats"></div></div><div class="screen">SCREEN</div>
     <p class="desk-note">Standard · ${money(s.prices.S.adult)} / ${money(s.prices.S.child)}<br>Premium · ${money(s.prices.P.adult)} / ${money(s.prices.P.child)}</p>

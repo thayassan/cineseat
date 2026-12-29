@@ -23,3 +23,14 @@ test('ticket check-in rules',()=>{
  assert.equal(checkinError({cancelled:false,checked_in_at:'now'},today,today),'This ticket has already been checked in.');
  assert.equal(checkinError({cancelled:false,checked_in_at:null},'2026-12-29',today),'This ticket can only be checked in on its show date.');
 });
+test('write methods require the configured origin',async t=>{
+ const server=app(cfg).listen(0);t.after(()=>server.close());
+ const base='http://localhost:'+server.address().port;
+ for(const method of ['PATCH','PUT','DELETE']){const r=await fetch(base+'/api/health',{method,headers:{Origin:'https://evil.example'}});assert.equal(r.status,403)}
+});
+test('unknown admin resources and methods are rejected before database access',async t=>{
+ const server=app(cfg).listen(0);t.after(()=>server.close());
+ const base='http://localhost:'+server.address().port;
+ const unknown=await fetch(base+'/api/admin/not-a-table',{headers:{Origin:'http://localhost:5173'}});assert.equal(unknown.status,405);
+ const wrong=await fetch(base+'/api/admin/reports',{method:'POST',headers:{Origin:'http://localhost:5173','Content-Type':'application/json'},body:'{}'});assert.equal(wrong.status,405);
+});

@@ -3,7 +3,7 @@ exports.cors=(cfg,req,res)=>{const o=req.headers.origin,allowed=cfg.origins.incl
  if(allowed){res.setHeader('Access-Control-Allow-Origin',o);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Access-Control-Allow-Methods','GET,POST')}
  res.setHeader('Vary','Origin');
  // CSRF defence: every write must come from a trusted origin
- if(req.method==='POST'&&!allowed)throw new HttpError(403,'Origin not allowed.')};
+ if(['POST','PATCH','PUT','DELETE'].includes(req.method)&&!allowed)throw new HttpError(403,'Origin not allowed.')};
 exports.limiter=()=>{const hits=new Map();return(cfg,req,name,max,ms)=>{
  const ip=(cfg.trustProxy&&String(req.headers['x-forwarded-for']||'').split(',').pop().trim())||req.socket.remoteAddress;
  const now=Date.now();if(hits.size>10000)for(const[k,v]of hits)if(v.reset<now)hits.delete(k);

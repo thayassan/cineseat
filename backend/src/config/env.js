@@ -5,6 +5,7 @@ module.exports=(e=process.env)=>{
  const bad=m=>{throw new Error('Configuration error: '+m)};
  const mode=e.NODE_ENV||'development';if(!['development','test','production'].includes(mode))bad('NODE_ENV');
  const prod=mode==='production',port=Number(e.PORT||3000);if(!Number.isInteger(port)||port<0||port>65535)bad('PORT');
+ if(prod&&(!e.SUPABASE_URL||!e.SUPABASE_ANON_KEY||!e.SUPABASE_SERVICE_ROLE_KEY))bad('SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are required');
  if(prod&&!e.FRONTEND_ORIGINS)bad('FRONTEND_ORIGINS is required in production');
  const origins=(e.FRONTEND_ORIGINS||'http://localhost:5173').split(',').map(s=>s.trim()).filter(Boolean);
  for(const o of origins){let u;try{u=new URL(o)}catch{bad('FRONTEND_ORIGINS')}if(u.origin!==o||(prod&&u.protocol!=='https:'))bad('FRONTEND_ORIGINS must be exact '+(prod?'https ':'')+'origins')}

@@ -34,3 +34,9 @@ test('unknown admin resources and methods are rejected before database access',a
  const unknown=await fetch(base+'/api/admin/not-a-table',{headers:{Origin:'http://localhost:5173'}});assert.equal(unknown.status,405);
  const wrong=await fetch(base+'/api/admin/reports',{method:'POST',headers:{Origin:'http://localhost:5173','Content-Type':'application/json'},body:'{}'});assert.equal(wrong.status,405);
 });
+test('refresh and private tickets require a session',async t=>{
+ const server=app(cfg).listen(0);t.after(()=>server.close());
+ const base='http://localhost:'+server.address().port,headers={Origin:'http://localhost:5173'};
+ assert.equal((await fetch(base+'/api/account/refresh',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'})).status,401);
+ assert.equal((await fetch(base+'/api/ticket/CS-NOT-REAL',{headers})).status,401);
+});

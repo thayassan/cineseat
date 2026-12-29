@@ -26,7 +26,7 @@ function movies(){nav('movies');app.innerHTML=`<h2>All movies</h2><div class="ro
 function filter(){const t=q('#find').value.trim().toLowerCase(),l=q('#lang').value,g=q('#genre').value,r=C.films.filter(f=>f.title.toLowerCase().includes(t)&&(!l||part(f,1)==l)&&(!g||part(f,2)==g));q('.shelf').innerHTML=posters(r,'film');q('#count').textContent=r.length?r.length+' film(s)':'No films match. Try a different search.'}
 function myList(){nav('list');shelf('My List',C.films.filter(f=>list.has(f.id)))}
 function lastTicket(){nav('');app.innerHTML=last||'<h2>Last booking</h2><p>You have no bookings in this visit.</p>';scrollTo(0,0)}
-async function pick(f,s){S={film:f,show:s,adult:2,child:0,seats:[],email:''};S.taken=(await api('/api/taken?key='+f+'-'+s+'-'+C.today())).taken;draw();scrollTo(0,0)}
+async function pick(f,s){S={film:f,show:s,adult:2,child:0,seats:[],email:''};S.taken=(await api('/api/taken?key='+f+'-'+s+'-'+C.today())).taken;save(true);draw();scrollTo(0,0)}
 function count(k,d){const n=S[k]+d;if(n<0||S.adult+S.child+d>8||S.adult+S.child+d<1)return;S[k]=n;S.seats.length=Math.min(S.seats.length,S.adult+S.child);draw()}
 function toggle(id){const i=S.seats.indexOf(id);if(i>=0)S.seats.splice(i,1);else if(S.seats.length<S.adult+S.child)S.seats.push(id);draw()}
 function draw(){const show=C.shows.find(s=>s.id==S.show),map=C.seats(show.hall),need=S.adult+S.child;

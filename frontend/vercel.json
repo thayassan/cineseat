@@ -4,6 +4,6 @@
   "installCommand": "npm ci",
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://cineseat-api.onrender.com/api/:path*" },
-    { "source": "/((?!src/|assets/).*)", "destination": "/index.html" }
+    { "source": "/((?!src/|assets/|logos/).*)", "destination": "/index.html" }
   ]
 }

@@ -5,7 +5,10 @@ const ticket=require('../controllers/ticket');
 module.exports=async ctx=>{const{req,res,url,cfg,limit}=ctx,route=req.method+' '+url.pathname;
  limit(cfg,req,'all',300,60000);
  if(route==='GET /api/health')return ok(res,{status:'ok'});
- if(route==='GET /api/tenant'){let q=ctx.supabase.db.from('organizations').select('id,name,slug,logo_url,primary_color,secondary_color,default_language,currency').eq('active',true);if(cfg.organizationId)q=q.eq('id',cfg.organizationId);else q=q.eq('slug','default-cinema');const {data,error}=await q.maybeSingle();return ok(res,{organization:data||null,error:error?'Organization unavailable.':null})}
+ if(route==='GET /api/tenant'){
+   const {data,error}=await ctx.supabase.db.rpc('cinema_identity',{p_org:cfg.organizationId});
+   return ok(res,{organization:data||null,error:error?'Organization unavailable.':null});
+ }
  if(route==='GET /api/films'){const {data,error}=await ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true).eq('organization_id',cfg.organizationId);return ok(res,{films:error||!data?.length&&!cfg.prod?films.list():data||[]})}
  if(route==='GET /api/catalog'){const org=cfg.organizationId;if(!org)throw new HttpError(503,'Configure the default cinema.');let fq=ctx.supabase.db.from('films').select('*').eq('hidden',false).eq('active',true),hq=ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active',true),sq=ctx.supabase.db.from('shows').select('id,film_id,hall_id,show_date,time_label').eq('active',true).eq('cancelled',false);if(org){fq=fq.eq('organization_id',org);hq=hq.eq('organization_id',org);sq=sq.eq('organization_id',org)}const [{data:fs,error:fe},{data:hs,error:he},{data:ss,error:se}]=await Promise.all([fq,hq,sq]);const dbFilms=fs||[];return ok(res,{films:fe||!dbFilms.length&&!cfg.prod?films.list():dbFilms,halls:hs||[],shows:ss||[],error:fe||he||se? 'Catalogue is temporarily unavailable.':null})}
  if(route==='GET /api/taken')return booking.taken(ctx);

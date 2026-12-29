@@ -146,3 +146,12 @@ main>.desk.admin-shell{display:grid;grid-template-columns:210px minmax(0,1fr);al
  .print-ticket{position:absolute;inset:0 auto auto 0}
  .desk .admin-card{backdrop-filter:none}
 }
+
+.logo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.logo img{height:1.4em;width:1.4em;object-fit:contain;vertical-align:middle;margin-right:8px}
+.desk .brand-preview{margin:16px 0}
+.desk form+form{margin-top:14px}
+.desk form p:empty{display:none}
+.desk .map .seats button.W{border-color:var(--accent)}
+.desk .map .seats button.sel{background:#ff4fa3}
+.desk .map .seats button.red{background:#4a4d57}

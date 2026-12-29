@@ -216,4 +216,50 @@ test('staff browser checks', async (t) => {
     .getByText(/reprice/)
     .first()
     .waitFor();
+
+  user = 0;
+  for (const width of [375, 1366]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const part of [
+      'staff',
+      'settings',
+      'branding',
+      'security',
+      'data-export',
+      'billing',
+      'subscription',
+      'integrations',
+      'delete-organization',
+    ]) {
+      await visit('/admin/' + part);
+      await check();
+      if (['billing', 'subscription', 'integrations', 'delete-organization'].includes(part))
+        await page.locator('#admin-content').getByText('Coming soon').waitFor();
+      else assert.equal(await page.getByText('Not built yet').count(), 0);
+    }
+  }
+  await visit('/admin/staff');
+  await page.reload();
+  await button('Grant access').waitFor();
+  await visit('/admin/settings');
+  await field('name').fill('Local Cinema');
+  await button('Save settings').click();
+  await page.getByText('Changes saved.').waitFor();
+  await check();
+  await visit('/admin/branding');
+  await button('Save branding').click();
+  await page.getByText('Changes saved.').waitFor();
+  await visit('/admin/security');
+  await button('Suspend access').first().click();
+  await button('Resume access').click();
+  await page.getByText('Changes saved.').waitFor();
+  await check();
+  await visit('/admin/data-export');
+  const download = page.waitForEvent('download');
+  await button('Download bookings').click();
+  const file = await (await download).path();
+  const rows = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(rows.length, 1);
+  assert.ok(!('code' in rows[0]));
+  await check();
 });

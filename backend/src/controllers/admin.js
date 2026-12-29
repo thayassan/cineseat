@@ -1,3 +1,4 @@
+const { ensureUser } = require('../services/directory');
 const { ok, HttpError } = require('../utils/respond');
 const { readJson } = require('../middleware/security');
 const { tokenOf } = require('../middleware/auth');
@@ -7,6 +8,16 @@ const staff = ['owner', 'manager', 'counter'],
   owners = ['owner'];
 // Resource and method pairs are explicit. Only these RPCs can be reached.
 const routes = {
+  'GET staff': [owners, 'own_cinema', 'staff'],
+  'POST staff': [owners, 'own_cinema', 'membership', 'id action email role'],
+  'GET settings': [owners, 'own_cinema', 'settings'],
+  'POST settings': [owners, 'own_cinema', 'save_settings', 'name default_language'],
+  'GET branding': [owners, 'own_cinema', 'branding'],
+  'POST branding': [owners, 'own_cinema', 'save_branding', 'logo_url primary_color secondary_color'],
+  'GET security': [owners, 'own_cinema', 'security'],
+  'POST security': [owners, 'own_cinema', 'security_change', 'action id'],
+  'GET data-export': [owners, 'own_cinema', 'data-export'],
+  'POST data-export': [owners, 'own_cinema', 'export', 'dataset'],
   'GET films': [management, 'manage_cinema', 'films'],
   'POST films': [
     management,
@@ -89,6 +100,21 @@ module.exports = async (ctx) => {
   if (!fn) return ok(res, { role, organization_id: org, user_id: user.id });
   const args = req.method === 'GET' ? Object.fromEntries(url.searchParams) : await readJson(req);
   validate(op, args, fields);
+  if (op === 'membership' && args.action === 'invite') {
+    args.email = String(args.email || '')
+      .trim()
+      .toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.email) || !staff.includes(args.role))
+      throw new HttpError(400, 'Check the staff email and role.');
+    if (!ctx.cfg.supabaseServiceRoleKey)
+      throw new HttpError(503, 'Configure the server service key to add staff.');
+    ctx.limit(ctx.cfg, req, 'staff-invite', 15, 600000);
+    try {
+      await ensureUser(ctx.supabase.admin.auth.admin, args.email);
+    } catch {
+      throw new HttpError(503, 'Could not prepare this email account. Check the Auth directory.');
+    }
+  }
   const { data, error } = await client.rpc(fn, { p_org: org, op, args });
   if (error) {
     if (error.code === '42501') throw new HttpError(403, 'Access denied.');

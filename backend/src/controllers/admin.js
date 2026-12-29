@@ -7,6 +7,23 @@ const staff = ['owner', 'manager', 'counter'],
   owners = ['owner'];
 // Resource and method pairs are explicit. Only these RPCs can be reached.
 const routes = {
+  'GET films': [management, 'manage_cinema', 'films'],
+  'POST films': [
+    management,
+    'manage_cinema',
+    'film',
+    'action id title genre language runtime about poster',
+  ],
+  'GET halls': [management, 'manage_cinema', 'halls'],
+  'POST halls': [management, 'manage_cinema', 'hall', 'action id name rows'],
+  'GET shows': [management, 'manage_cinema', 'shows'],
+  'POST shows': [management, 'manage_cinema', 'show', 'action id film hall date time duration'],
+  'GET pricing': [management, 'manage_cinema', 'pricing'],
+  'POST pricing': [management, 'manage_cinema', 'price', 'id Sadult Schild Padult Pchild'],
+  'GET customers': [management, 'manage_cinema', 'customers'],
+  'GET reports': [management, 'manage_cinema', 'reports', 'from to'],
+  'GET audit-logs': [management, 'manage_cinema', 'audit-logs'],
+  'POST cancel': [management, 'manage_cinema', 'cancel', 'id'],
   'GET access': [staff],
   'GET dashboard': [staff, 'desk', 'dashboard'],
   'GET bookings': [staff, 'desk', 'bookings', 'q'],

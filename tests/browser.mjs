@@ -162,4 +162,58 @@ test('staff browser checks', async (t) => {
       await check();
     }
   }
+
+  user = 1;
+  await visit('/admin/staff');
+  await page.getByText('Access denied').waitFor();
+  await visit('/admin/sales');
+  await page.getByText('Access denied').waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 864 });
+    for (const part of ['films', 'halls', 'shows', 'pricing', 'customers', 'reports', 'audit-logs']) {
+      await visit('/admin/' + part);
+      await check();
+      assert.equal(await page.getByText('Not built yet').count(), 0);
+    }
+  }
+  await visit('/admin/films');
+  await field('title').fill('Test matinee');
+  await field('genre').fill('Family');
+  await field('runtime').fill('90');
+  await button('Add film').click();
+  await page
+    .getByText(/Test matinee/)
+    .first()
+    .waitFor();
+  await visit('/admin/halls');
+  await field('name').fill('Studio 2');
+  await button('Add hall').click();
+  await page
+    .getByText(/Studio 2/)
+    .first()
+    .waitFor();
+  await visit('/admin/shows');
+  await field('film').selectOption({ label: 'Test matinee' });
+  await field('hall').selectOption({ label: 'Studio 2' });
+  await field('time').fill('19:00');
+  await button('Schedule show').click();
+  await page.getByText('Changes saved.').waitFor();
+  await check();
+  await visit('/admin/pricing');
+  await field('Sadult').fill('1000');
+  await button('Update prices').first().click();
+  await page.getByText('Changes saved.').waitFor();
+  await check();
+  await visit('/admin/reports');
+  await button('Run report').click();
+  await page
+    .getByText(/· card/)
+    .first()
+    .waitFor();
+  await visit('/admin/audit-logs');
+  await field('filter').fill('reprice');
+  await page
+    .getByText(/reprice/)
+    .first()
+    .waitFor();
 });

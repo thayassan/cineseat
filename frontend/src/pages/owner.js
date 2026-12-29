@@ -2,7 +2,7 @@ const assignRoles = ['counter', 'manager', 'owner'];
 staffPages['/admin/staff'] = (root, { items }, access, reload) => {
   root.innerHTML =
     notice(
-      'Grant access to an email address, then ask the staff member to request a sign-in code at /admin/login.',
+      'Grant access to an email address, then ask the staff member to use Set or reset password at /admin/login. Owners can also use Google.',
     ) +
     editor(
       '',
@@ -47,7 +47,7 @@ staffPages['/admin/staff'] = (root, { items }, access, reload) => {
     if (r.error) return r.error;
     reload(
       action === 'invite'
-        ? 'Access granted. The staff member can request their own email code.'
+        ? 'Access granted. Ask the staff member to set their password at /admin/login.'
         : 'Staff access updated.',
     );
   });
@@ -114,9 +114,9 @@ staffPages['/admin/security'] = (root, { items }, access, reload) => {
       ['Suspended', others.filter((m) => m.suspended).length],
     ]) +
     notice(
-      'Sign-in uses one-time email codes. The staff console signs out after 30 minutes of inactivity. Suspending access blocks staff requests for this cinema and preserves bookings.',
+      'Managers and owners must verify an authenticator app. Staff sessions lock after 30 minutes of inactivity. Suspending access blocks staff requests for this cinema and preserves bookings.',
     ) +
-    '<h2>Staff access</h2>' +
+    '<a href="/admin/audit-logs">Review staff sign-ins in audit logs</a><h2>Staff access</h2>' +
     cards(
       others,
       (m) =>

@@ -1,6 +1,7 @@
 const routePath = () => location.pathname.replace(/\/+$/, '') || '/';
 async function route() {
   const p = routePath();
+  if (p === '/auth/callback') return finishGoogle();
   if (p === '/admin' || p.startsWith('/admin/')) return admin();
   if (p === '/booking/result') return ticketPage(true);
   if (/^\/ticket\/[^/]+$/.test(p)) return ticketPage();

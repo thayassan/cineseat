@@ -1,3 +1,4 @@
+const { staffAccess, requireStaff } = require('../services/staff-access');
 const { ensureUser } = require('../services/directory');
 const { ok, HttpError } = require('../utils/respond');
 const { readJson } = require('../middleware/security');
@@ -44,7 +45,7 @@ const routes = {
   'POST checkin': [staff, 'desk', 'checkin', 'code'],
 };
 
-async function guard(ctx, roles) {
+async function guard(ctx, roles, op) {
   const token = tokenOf(ctx.req);
   if (!token) throw new HttpError(401, 'Please sign in.', { signedOut: true });
   const client = ctx.supabase.client(token);
@@ -54,18 +55,9 @@ async function guard(ctx, roles) {
   } = await client.auth.getUser();
   if (error || !user) throw new HttpError(401, 'Please sign in.', { signedOut: true });
   const org = ctx.cfg.organizationId;
-  if (!org) throw new HttpError(503, 'Configure the default cinema.');
-  const member = await client
-    .from('organization_members')
-    .select('role,organizations!inner(active)')
-    .eq('user_id', user.id)
-    .eq('organization_id', org)
-    .is('revoked_at', null)
-    .eq('organizations.active', true)
-    .maybeSingle();
-  if (member.error) throw new HttpError(503, 'Cannot load staff access. Check the cinema migrations.');
-  if (!roles.includes(member.data?.role)) throw new HttpError(403, 'Access denied.');
-  return { client, org, user, role: member.data.role };
+  const access = await staffAccess(client, org);
+  requireStaff(access, roles, op);
+  return { client, org, user, role: access.role };
 }
 function validate(op, args, fields) {
   if (Object.keys(args).some((key) => !fields.split(' ').includes(key)))
@@ -96,7 +88,7 @@ module.exports = async (ctx) => {
   const route = routes[req.method + ' ' + url.pathname.slice('/api/admin/'.length)];
   if (!route) throw new HttpError(405, 'Unsupported admin operation.');
   const [roles, fn, op, fields = ''] = route;
-  const { client, org, user, role } = await guard(ctx, roles);
+  const { client, org, user, role } = await guard(ctx, roles, op);
   if (!fn) return ok(res, { role, organization_id: org, user_id: user.id });
   const args = req.method === 'GET' ? Object.fromEntries(url.searchParams) : await readJson(req);
   validate(op, args, fields);

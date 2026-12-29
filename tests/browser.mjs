@@ -12,7 +12,9 @@ import admin from '../backend/src/controllers/admin.js';
 test('role access, counter sale, admission, manager and owner controls, phone checkout and ticket', async (t) => {
   const { org, ids, users, root } = await fixture(t);
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  const browser = await chromium.launch({ executablePath: existsSync(chrome) ? chrome : undefined });
+  const browser = await chromium.launch({
+    executablePath: existsSync(chrome) ? chrome : undefined,
+  });
   t.after(() => browser.close());
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
@@ -67,7 +69,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       if (path === '/api/tenant') return ok({});
       if (path === '/api/taken') {
         const taken = (
-          await root.query('select seat_availability($1,$2) taken', [org, url.searchParams.get('show')])
+          await root.query('select seat_availability($1,$2) taken', [
+            org,
+            url.searchParams.get('show'),
+          ])
         ).rows[0].taken;
         return ok({ taken });
       }
@@ -93,8 +98,9 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         );
       }
       if (path.startsWith('/api/ticket/')) {
-        const b = (await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)]))
-          .rows[0].b;
+        const b = (
+          await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)])
+        ).rows[0].b;
         if (!b) return deny();
         return ok(b);
       }
@@ -103,30 +109,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     const c = users[user];
     const client = {
       auth: { getUser: async () => ({ data: { user: { id: ids[user] } } }) },
-      from() {
-        return this;
-      },
-      select() {
-        return this;
-      },
-      eq() {
-        return this;
-      },
-      is() {
-        return this;
-      },
-      async maybeSingle() {
-        return {
-          data: (
-            await c.query(
-              'select role from organization_members where organization_id=$1 and user_id=auth.uid() and revoked_at is null',
-              [org],
-            )
-          ).rows[0],
-        };
-      },
       async rpc(fn, { p_org, op, args }) {
         try {
+          if (fn === 'staff_assurance')
+            return { data: (await c.query('select staff_assurance($1) res', [p_org])).rows[0].res };
           return {
             data: (await c.query('select ' + fn + '($1,$2,$3) res', [p_org, op, args])).rows[0].res,
           };
@@ -137,7 +123,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     };
     const req = Readable.from([request.postData() || '{}']);
     req.method = request.method();
-    req.headers = { cookie: user < 0 ? '' : 'sid=' + randomUUID(), 'content-type': 'application/json' };
+    req.headers = {
+      cookie: user < 0 ? '' : 'sid=' + randomUUID(),
+      'content-type': 'application/json',
+    };
     const res = {
       writeHead(status) {
         this.status = status;
@@ -147,7 +136,13 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       },
     };
     try {
-      await admin({ req, res, url, cfg: { organizationId: org }, supabase: { client: () => client } });
+      await admin({
+        req,
+        res,
+        url,
+        cfg: { organizationId: org },
+        supabase: { client: () => client },
+      });
     } catch (e) {
       res.status = e.status || 500;
       res.body = JSON.stringify({ error: e.message });
@@ -235,7 +230,15 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.getByText('Access denied').waitFor();
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 864 });
-    for (const part of ['films', 'halls', 'shows', 'pricing', 'customers', 'reports', 'audit-logs']) {
+    for (const part of [
+      'films',
+      'halls',
+      'shows',
+      'pricing',
+      'customers',
+      'reports',
+      'audit-logs',
+    ]) {
       await visit('/admin/' + part);
       await check();
       assert.equal(await page.getByText('Not built yet').count(), 0);
@@ -411,7 +414,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       await check();
       await page.reload();
       await page.locator('[aria-current="page"]').waitFor();
-      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '/admin' + path);
+      assert.equal(
+        await page.locator('[aria-current="page"]').getAttribute('href'),
+        '/admin' + path,
+      );
       await page.getByRole('link', { name: path ? 'Dashboard' : 'Bookings', exact: true }).click();
       await page.waitForURL('**/admin' + (path ? '' : '/bookings'));
       await page.goBack();

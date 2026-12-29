@@ -68,7 +68,7 @@ function customerHelp() {
     'Help',
     `<p class="note">DRAFT FOR REVIEW</p>
  <h2>Find a screening</h2><p>Open Movies and select a film to see today’s times. Select the number of adults and children, then choose adult seats first. Grey seats are already reserved.</p>
- <h2>Finish a booking</h2><p>Select Continue and confirm. If asked to sign in, use the latest code sent to your email. Seats are checked again before confirmation. If one was taken, choose a replacement.</p>
+ <h2>Finish a booking</h2><p>Select Continue and confirm. Sign in with Google or enter the latest code sent to your email. Seats are checked again before confirmation. If one was taken, choose a replacement.</p>
  <h2>Find a ticket</h2><p>Sign in to <a href="/account">Account</a> with the email used for booking. Select View ticket and show it to staff. For a counter purchase, bring your printed ticket.</p>
  <h2>Need support?</h2><p>[Add the cinema’s support address and service hours before launch.]</p>
  <p><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund-policy">Refund policy</a></p>`,
@@ -80,7 +80,7 @@ function customerPolicy(title) {
  <h2>Admission</h2><p>Present your ticket for the cinema and date shown. A checked-in ticket cannot be used for a second entry. Online checkout is currently for testing and takes no payment.</p>
  <p>[Add cinema operator details, conditions of entry and approved terms.]</p>`,
     'Privacy policy': `<h2>Information used</h2><p>CineSeat uses your email for sign-in and ticket retrieval. Your profile can include a name and mobile number. Counter bookings may include a name and phone number.</p>
- <h2>Where it goes</h2><p>Supabase provides authentication and booking storage. Brevo delivers sign-in emails. Cinema staff can look up bookings for their cinema. Your current seat selection and saved list are stored in this browser tab.</p>
+ <h2>Where it goes</h2><p>Supabase provides authentication and booking storage. Brevo delivers sign-in emails. If you choose Google, Google verifies your account and shares your email and basic profile with Supabase. Cinema staff can look up bookings for their cinema. Your current seat selection and saved list are stored in this browser tab.</p>
  <p>[Add retention periods, privacy contact and the procedure for data requests.]</p>`,
     'Refund policy': `<h2>Check your booking</h2><p>Open Account and review your ticket status. For a counter sale, keep the printed ticket. The counter records whether payment was cash or card. CineSeat does not process card charges or issue automatic refunds.</p>
  <h2>Request a review</h2><p>Contact the cinema with the screening date and booking reference. Never share your sign-in code or card details.</p>

@@ -11,8 +11,13 @@ module.exports = async (ctx) => {
   limit(cfg, req, 'all', 300, 60000);
   if (route === 'GET /api/health') return ok(res, { status: 'ok' });
   if (route === 'GET /api/tenant') {
-    const { data, error } = await ctx.supabase.db.rpc('cinema_identity', { p_org: cfg.organizationId });
-    return ok(res, { organization: data || null, error: error ? 'Organization unavailable.' : null });
+    const { data, error } = await ctx.supabase.db.rpc('cinema_identity', {
+      p_org: cfg.organizationId,
+    });
+    return ok(res, {
+      organization: data || null,
+      error: error ? 'Organization unavailable.' : null,
+    });
   }
   if (route === 'GET /api/films') {
     const { data, error } = await ctx.supabase.db
@@ -27,7 +32,10 @@ module.exports = async (ctx) => {
     const org = cfg.organizationId;
     if (!org) throw new HttpError(503, 'Configure the default cinema.');
     let fq = ctx.supabase.db.from('films').select('*').eq('hidden', false).eq('active', true),
-      hq = ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active', true),
+      hq = ctx.supabase.db
+        .from('halls')
+        .select('id,name,rows,prices,cinema_name')
+        .eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
         .select('id,film_id,hall_id,show_date,time_label')
@@ -60,10 +68,26 @@ module.exports = async (ctx) => {
   if (req.method === 'GET' && url.pathname.startsWith('/api/ticket/'))
     return ticket(ctx, url.pathname.split('/').pop());
   if (url.pathname.startsWith('/api/admin/')) return admin(ctx);
-  const a = /^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|cancel)$/.exec(route);
+  const a =
+    /^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|cancel|google|google-return|password|recovery|reset|mfa|mfa-verify)$/.exec(
+      route,
+    );
   if (a) {
     if (req.method === 'GET' && a[1] !== 'me') throw new HttpError(405, 'Use POST.');
-    if (a[1] === 'code' || a[1] === 'verify') limit(cfg, req, 'auth', 15, 600000);
+    if (
+      [
+        'code',
+        'verify',
+        'password',
+        'recovery',
+        'reset',
+        'google',
+        'google-return',
+        'mfa',
+        'mfa-verify',
+      ].includes(a[1])
+    )
+      limit(cfg, req, 'auth-' + a[1], 15, 600000);
     return account(ctx, a[1]);
   }
   throw new HttpError(404, 'Not found.');

@@ -61,8 +61,10 @@ visible only as **Coming soon** until their later phases are implemented.
 
 The local seed script must read aliases from backend `.env`, refuse to run in
 production, create or find the users, assign roles in the default cinema, and
-insert sample data. Authentication remains email-code based; there are no
-passwords, fixed codes, or bypasses.
+insert sample data. The seed never sets passwords or fixed codes. Customers use Google or
+email OTP. Invited counter staff and managers use individual passwords.
+Owners may also use Google. Managers and owners require an authenticator.
+See [sign-in setup](setup.md#sign-in-setup) for enrollment and recovery.
 
 ```text
 OWNER_TEST_EMAIL=s.thayassan@gmail.com

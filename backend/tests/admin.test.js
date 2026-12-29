@@ -24,6 +24,7 @@ function staffRequest(path, body, role = 'counter') {
     },
     maybeSingle: async () => ({ data: { role } }),
     rpc(name, args) {
+      if (name === 'staff_assurance') return { data: { role, step: 'ready', fresh: true } };
       this.args = args;
       return { data: {} };
     },

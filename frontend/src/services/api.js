@@ -4,6 +4,9 @@ let S;
 const demo = false;
 const q = (s) => app.querySelector(s);
 const API = window.APP_CONFIG.API_URL.replace(/\/$/, '');
+let refreshInFlight,
+  refreshVersion = 0,
+  lastRefresh = false;
 const catalogReady = api('/api/catalog').then((r) => {
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
   C.films.splice(0, C.films.length, ...r.films);
@@ -16,14 +19,15 @@ const catalogReady = api('/api/catalog').then((r) => {
         .map((s) => ({ id: s.id, time: s.time_label, hall: s.hall_id, film: s.film_id })),
     );
   for (const h of r.halls || []) C.rates[h.id] = h.prices || C.prices;
-  if (r.halls?.length) Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
+  if (r.halls?.length)
+    Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
   return r;
 });
-catalogReady.catch(()=>{}); // Staff pages work independently of the public catalogue.
+catalogReady.catch(() => {}); // Staff pages work independently of the public catalogue.
 function applyBrand(o) {
   if (!o) return;
-  C.cinema=o.name;
-  document.querySelectorAll('[data-cinema]').forEach(el=>el.textContent=o.name);
+  C.cinema = o.name;
+  document.querySelectorAll('[data-cinema]').forEach((el) => (el.textContent = o.name));
   document.documentElement.style.setProperty('--accent', o.primary_color);
   document.documentElement.style.setProperty('--bg', o.secondary_color);
   document.title = o.name + ' · CineSeat';
@@ -43,7 +47,6 @@ api('/api/tenant')
   .then((r) => applyBrand(r.organization))
   .catch(() => {});
 // Returns the data on success, or {error}. The server sends {success,data,error}.
-let refreshInFlight;
 async function refreshSession() {
   if (!refreshInFlight)
     refreshInFlight = fetch(API + '/api/account/refresh', {
@@ -54,12 +57,18 @@ async function refreshSession() {
     })
       .then((r) => r.ok)
       .catch(() => false)
+      .then((success) => {
+        refreshVersion++;
+        lastRefresh = success;
+        return success;
+      })
       .finally(() => {
         refreshInFlight = null;
       });
   return refreshInFlight;
 }
 async function api(url, body, retried = false) {
+  const version = refreshVersion;
   try {
     const r = await fetch(API + url, {
       credentials: 'include',
@@ -69,8 +78,11 @@ async function api(url, body, retried = false) {
         body: JSON.stringify(body),
       }),
     });
-    if (r.status === 401 && !retried && url != '/api/account/refresh' && (await refreshSession()))
-      return api(url, body, true);
+    if (r.status === 401 && !retried && url !== '/api/account/refresh') {
+      // A concurrent request may already have finished refreshing this session.
+      const renewed = version === refreshVersion ? await refreshSession() : lastRefresh;
+      if (renewed) return api(url, body, true);
+    }
     const j = await r.json();
     return j.success ? j.data : { taken: [], ...j.data, error: j.error, status: r.status };
   } catch {

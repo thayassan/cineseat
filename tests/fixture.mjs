@@ -30,6 +30,9 @@ export async function fixture(t) {
   const root = await connect();
   await root.query(`create role anon; create role authenticated; create role service_role bypassrls;
  create schema auth; create table auth.users(id uuid primary key,email text);
+ create table auth.sessions(id uuid primary key,user_id uuid references auth.users);
+ create function auth.jwt() returns jsonb language sql stable as
+ $$ select current_setting('request.jwt.claims',true)::jsonb $$;
  create function auth.uid() returns uuid language sql stable as
  $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  grant usage on schema auth to authenticated;
@@ -45,12 +48,16 @@ export async function fixture(t) {
       if (name !== '20261228210000_profiles_insert_policy.sql' || e.code !== '42710') throw e;
     }
   }
-  const org = (await root.query("select id from organizations where slug='default-cinema'")).rows[0].id;
+  const org = (await root.query("select id from organizations where slug='default-cinema'")).rows[0]
+    .id;
   const other = randomUUID();
   await root.query("insert into organizations(id,name,slug) values($1,'Other','other')", [other]);
   const ids = Array.from({ length: 6 }, () => randomUUID());
   for (const [i, user] of ids.entries())
-    await root.query('insert into auth.users values($1,$2)', [user, 'person' + i + '@example.invalid']);
+    await root.query('insert into auth.users values($1,$2)', [
+      user,
+      'person' + i + '@example.invalid',
+    ]);
   const seed = () => root.query('select seed_cinema($1,$2)', [org, ids.slice(0, 4)]);
   await seed();
   await seed();
@@ -60,7 +67,16 @@ export async function fixture(t) {
   );
   const asUser = async (id) => {
     const c = await connect();
+    const session = randomUUID();
+    await c.query('insert into auth.sessions values($1,$2)', [session, id]);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const claims = {
+      session_id: session,
+      aal: 'aal2',
+      amr: ['password', 'totp'].map((method) => ({ method, timestamp })),
+    };
     await c.query('set role authenticated');
+    await c.query("select set_config('request.jwt.claims',$1,false)", [claims]);
     await c.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
     return c;
   };

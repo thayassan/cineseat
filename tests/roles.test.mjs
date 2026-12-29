@@ -7,7 +7,16 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const common = ['dashboard', 'bookings', 'check-in'];
-const manager = [...common, 'films', 'halls', 'shows', 'pricing', 'customers', 'reports', 'audit-logs'];
+const manager = [
+  ...common,
+  'films',
+  'halls',
+  'shows',
+  'pricing',
+  'customers',
+  'reports',
+  'audit-logs',
+];
 const upcoming = ['billing', 'subscription', 'integrations', 'delete-organization'];
 const roles = {
   customer: [],
@@ -35,24 +44,10 @@ for (const [role, pages] of Object.entries(roles)) {
       let called = false;
       const client = {
         auth: { getUser: async () => ({ data: { user: { id } } }) },
-        from(table) {
-          assert.equal(table, 'organization_members');
-          return this;
-        },
-        select() {
-          return this;
-        },
-        eq(k, v) {
-          if (k === 'organization_id') assert.equal(v, org);
-          if (k === 'user_id') assert.equal(v, id);
-          return this;
-        },
-        is() {
-          return this;
-        },
-        maybeSingle: async () => ({ data: role === 'customer' ? null : { role } }),
         rpc(fn, args) {
           assert.equal(args.p_org, org);
+          if (fn === 'staff_assurance')
+            return { data: role === 'customer' ? null : { role, step: 'ready', fresh: true } };
           called = true;
           return { data: {} };
         },
@@ -60,7 +55,14 @@ for (const [role, pages] of Object.entries(roles)) {
       const req = Readable.from([
         JSON.stringify(
           name === 'sales'
-            ? { show: 'x', adult: 1, child: 0, seats: ['B1'], method: 'cash', request: randomUUID() }
+            ? {
+                show: 'x',
+                adult: 1,
+                child: 0,
+                seats: ['B1'],
+                method: 'cash',
+                request: randomUUID(),
+              }
             : {},
         ),
       ]);

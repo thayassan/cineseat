@@ -14,10 +14,10 @@ Create a Vercel project with the repository root set to `frontend/`.
 Required environment variable:
 
 ```text
-API_URL=https://your-api.onrender.com
+API_URL=
 ```
 
-The deployment must serve the `dist/` directory and rewrite application routes to `index.html`.
+Keep `API_URL` empty and configure the Render destination in `frontend/vercel.json`. Configure Google and Supabase as described in [sign-in setup](setup.md#sign-in-setup). The deployment must serve the `dist/` directory and rewrite application routes to `index.html`.
 
 ## Backend
 
@@ -64,8 +64,8 @@ Before enabling live payments, implement and verify the notification webhook, si
 - Apply all Supabase migrations in filename order.
 - Set `FRONTEND_ORIGINS` to the exact deployed origin.
 - Confirm `/api/health` returns success.
-- Confirm customer OTP sign-in.
-- Confirm staff role access.
+- Confirm customer OTP, Google sign-in and return to checkout.
+- Confirm staff password setup, MFA enrollment, role limits and logout.
 - Confirm booking and seat locking.
 - Confirm PayHere Sandbox notification delivery.
 - Confirm no secrets appear in browser source or logs.

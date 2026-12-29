@@ -163,3 +163,35 @@ main>.desk.admin-shell{display:grid;grid-template-columns:210px minmax(0,1fr);al
 .static-page{max-width:800px;line-height:1.6}
 .static-page h1{font-size:clamp(28px,6vw,54px)}
 .static-page .receipt{margin:14px 0;padding:20px;border:1px solid #ffffff2b;border-radius:18px;background:#ffffff0c}
+
+/* Shared customer, staff and authenticator forms. */
+main>.auth-shell.admin-shell {
+  margin:0; padding:clamp(105px,15vh,160px) 18px 64px;
+  background:radial-gradient(ellipse at 50% 35%,#19526666,transparent 60%),var(--bg,#0e1a2b);
+}
+.auth-card.admin-card {
+  width:min(100%,460px); padding:clamp(20px,5vw,36px);
+  box-shadow:0 16px 55px #020a1826; overflow-wrap:anywhere;
+}
+.auth-card h1 {font-size:clamp(27px,6vw,36px);line-height:1.15;letter-spacing:-.025em}
+.auth-card .eyebrow {margin:0 0 12px;font-size:12px;font-weight:800}
+.auth-card p:not(.eyebrow),.auth-card small {line-height:1.5;color:#d3deeb}
+.auth-card form {display:grid;gap:16px;min-width:0;margin:20px 0 10px}
+.auth-card form label {margin:0;min-width:0;font-weight:600;gap:8px}
+.auth-card input,.auth-card select {width:100%;min-width:0;height:48px;padding:0 14px;border:1px solid #ffffff50;background:#06182d73;border-radius:12px;font-weight:400}
+.auth-card input::placeholder {color:#afbecc}
+.auth-card :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.auth-card .play,.auth-card .google-login {width:100%;min-height:48px}
+.auth-card .google-login {display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;font:500 16px Arial,sans-serif;border:1px solid #747775}
+.auth-card .google-login:hover {background:#f2f6ff}
+.auth-card .link,.auth-foot a {color:var(--accent);font-size:15px;text-underline-offset:4px}
+.auth-card .link:disabled {color:#c4d0dc;opacity:1;text-decoration:none}
+.auth-or {display:flex;align-items:center;gap:14px;color:#bdcbd9;font-size:14px;margin:18px 0}
+.auth-or:before,.auth-or:after {content:"";height:1px;flex:1;background:#ffffff30}
+.auth-actions {display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.auth-foot {border-top:1px solid #ffffff26;padding-top:18px;margin-top:22px;text-align:center}
+.auth-card [role=status]:empty {display:none}
+.auth-card p.auth-msg:not(.eyebrow) {color:#ffe0ac}
+.factor img {display:block;margin:12px auto;width:min(100%,216px);background:#fff;padding:10px;border-radius:12px}
+dialog.auth-card {background:#162c41;color:#f7f0e3;max-height:90dvh}
+dialog.auth-card::backdrop {background:#030b18cc}

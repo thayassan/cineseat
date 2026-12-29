@@ -1,46 +1,259 @@
-const adminApi=(path,body)=>api('/api/admin/'+path,body);let adminIdle;
-function admin(){clearTimeout(adminIdle);api('/api/account/me').then(u=>u.email?adminRole():adminLogin())}
+const adminApi = (path, body) => api('/api/admin/' + path, body);
+let adminIdle;
 let adminOtpTimer;
-function adminAuthError(e){const s=String(e||'');if(/rate|too many/i.test(s))return'Too many requests. Please wait and try again.';if(/expired|invalid|token|code/i.test(s))return'Wrong or expired code. Request a new code.';if(/reach|network|fetch/i.test(s))return'Server unreachable. Check your connection and try again.';if(/send|smtp|email/i.test(s))return'Email could not be sent. Try again later.';return s||'Something went wrong. Please try again.'}
-function adminLogin(){history.replaceState({v:'admin-login'},'', '/admin/login');app.innerHTML='<section class="admin-shell"><div class="admin-card admin-auth"><p class="eyebrow">CINEMA STAFF</p><h1>Staff sign in</h1><p>Use your invited CineSeat staff email. We will send a secure one-time code.</p><form id="admin-email-step" onsubmit="adminSendCode();return false"><label>Email<input id="admin-email" type="email" autocomplete="email" required></label><button id="admin-send" class="play" type="submit">Send code</button></form><div id="admin-code-step" hidden></div><p id="admin-msg" role="status" aria-live="polite"></p><p class="admin-login-note">Customers should use the normal Account sign-in.</p><a class="link" href="/">Back to CineSeat</a></div></section>'}
-function adminCodeStep(){q('#admin-email-step').hidden=true;q('#admin-code-step').hidden=false;q('#admin-code-step').innerHTML='<p>Code sent to <b>'+esc(q('#admin-email').value)+'</b></p><div class="row"><input id="admin-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code" placeholder="6-digit code"><button id="admin-verify" class="play" onclick="adminVerify()">Sign in</button></div><div class="row"><a href="#" class="link" id="admin-resend" onclick="adminResend();return false">Resend code in 60s</a><a href="#" class="link" onclick="adminChangeEmail();return false">Change email</a></div>';q('#admin-code').focus();q('#admin-code').oninput=()=>q('#admin-code').value=q('#admin-code').value.replace(/\D/g,'').slice(0,6);q('#admin-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();adminVerify()}};let n=60;clearInterval(adminOtpTimer);adminOtpTimer=setInterval(()=>{const link=q('#admin-resend');if(!link)return clearInterval(adminOtpTimer);link.textContent=n>0?'Resend code in '+n+'s':'Resend code';link.onclick=n>0?null:adminResend;if(n<=0)clearInterval(adminOtpTimer);n--},1000)}
-function adminChangeEmail(){clearInterval(adminOtpTimer);q('#admin-email-step').hidden=false;q('#admin-code-step').hidden=true;q('#admin-email').disabled=false;q('#admin-send').disabled=false;q('#admin-send').textContent='Send code';q('#admin-email').focus()}
-async function adminSendCode(){const email=q('#admin-email').value.trim(),btn=q('#admin-send');if(!/^\S+@\S+\.\S+$/.test(email))return q('#admin-msg').textContent='Enter a valid email address.';btn.disabled=true;btn.textContent='Sending…';const r=await api('/api/account/code',{email,staff:true});if(r.error){btn.disabled=false;btn.textContent='Send code';return q('#admin-msg').textContent=adminAuthError(r.error)}q('#admin-msg').textContent='';adminCodeStep()}
-async function adminResend(){const link=q('#admin-resend');if(!link||!link.textContent.endsWith('code'))return;const r=await api('/api/account/code',{email:q('#admin-email').value.trim(),staff:true});if(r.error)return q('#admin-msg').textContent=adminAuthError(r.error);adminCodeStep()}
-async function adminVerify(){const btn=q('#admin-verify'),code=q('#admin-code').value;if(!/^\d{6}$/.test(code))return q('#admin-msg').textContent='Enter the 6-digit code.';btn.disabled=true;btn.textContent='Signing in…';const r=await api('/api/account/verify',{email:q('#admin-email').value,code});if(r.error){btn.disabled=false;btn.textContent='Sign in';return q('#admin-msg').textContent=adminAuthError(r.error)}adminRole()}
-async function adminRole(){const r=await adminApi('access');if(r.error==='Please sign in.')return adminLogin();if(r.error)return adminDenied();window.ADMIN_ROLE=r.role;if(location.pathname==='/admin/login'){const target=r.role==='counter'?'/admin/check-in':'/admin';history.replaceState({v:target},'',target)}adminShell()}
-function adminDenied(){app.innerHTML='<section class="admin-shell"><div class="admin-card"><h1>Access denied</h1><p>Your role does not have permission to open this page.</p><a class="link" href="/admin" onclick="history.pushState({},\"\",\"/admin\");adminShell();return false">Return to dashboard</a></div></section>'}
-function adminComingSoon(title){q('#admin-content').innerHTML='<h2>'+esc(title)+'</h2><p class="note">Coming soon. This page is intentionally deferred until the next phase.</p>'}
-function adminCounter(){app.innerHTML='<section class="admin-shell"><div class="admin-card"><p class="eyebrow">COUNTER</p><h1>Ticket check-in</h1><p>Enter the ticket code to validate and check in a customer.</p><label>Ticket code<input id="ticket-code" autocomplete="off" placeholder="CS-XXXXXXXXXX"></label><p id="checkin-msg" role="status"></p><button class="play" onclick="checkInTicket()">Check in ticket</button></div></section>'}
-async function checkInTicket(){const code=q('#ticket-code').value.trim();if(!code)return q('#checkin-msg').textContent='Enter a ticket code.';const r=await adminWrite('checkin/'+encodeURIComponent(code),'POST');q('#checkin-msg').textContent=r.error||'Ticket checked in successfully.';if(!r.error)q('#ticket-code').value=''}
-function adminNav(path,label,fn,roles='owner,manager'){return `<button data-admin-nav="${path}" onclick="adminRoute('${path}',${fn.name})">${label}</button>`}
-function adminRoute(path,fn){if(!adminCan(path)){return adminDispatch()}history.pushState({v:path},'',path);fn()}
-function adminShell(){adminIdle=setTimeout(()=>{api('/api/account/logout',{});adminLogin()},1800000);app.innerHTML='<section class="admin-shell"><div class="admin-card"><p class="eyebrow">STAFF CONSOLE · '+String(window.ADMIN_ROLE||'staff').toUpperCase()+'</p><h1>CineSeat admin</h1><nav class="admin-tabs">'+adminNav('/admin','Dashboard',adminDashboard)+'<button onclick="adminRoute(\'/admin/bookings\',adminBookings)">Bookings</button><button onclick="adminRoute(\'/admin/check-in\',adminCounter)">Check-in</button><button onclick="adminRoute(\'/admin/films\',adminFilms)">Films</button><button onclick="adminRoute(\'/admin/halls\',adminHalls)">Halls</button><button onclick="adminRoute(\'/admin/shows\',adminShows)">Showtimes</button><button onclick="adminRoute(\'/admin/reports\',adminReports)">Reports</button>'+((window.ADMIN_ROLE==='owner')?'<button onclick="adminRoute(\'/admin/staff\',adminStaff)">Staff</button><button onclick="adminRoute(\'/admin/settings\',adminOrganization)">Settings</button><button onclick="adminRoute(\'/admin/billing\',adminBilling)">Billing</button>':'')+'<button onclick="adminRoute(\'/admin/audit-logs\',adminAudit)">Audit logs</button></nav><div id="admin-content"></div></div></section>';adminDispatch()}
-const ADMIN_PERMISSIONS={counter:['/admin','/admin/sales','/admin/bookings','/admin/check-in'],manager:['/admin','/admin/bookings','/admin/check-in','/admin/films','/admin/halls','/admin/shows','/admin/pricing','/admin/customers','/admin/reports','/admin/audit-logs'],owner:['/admin','/admin/bookings','/admin/check-in','/admin/films','/admin/halls','/admin/shows','/admin/pricing','/admin/customers','/admin/reports','/admin/audit-logs','/admin/staff','/admin/settings','/admin/branding','/admin/security','/admin/data-export']};
-function adminCan(path){return (ADMIN_PERMISSIONS[window.ADMIN_ROLE||'counter']||[]).includes(path)}
-function adminDispatch(){const p=location.pathname;if(!adminCan(p)){return adminDenied()}const pages={'/admin':adminDashboard,'/admin/bookings':adminBookings,'/admin/check-in':adminCounter,'/admin/films':adminFilms,'/admin/halls':adminHalls,'/admin/shows':adminShows,'/admin/reports':adminReports,'/admin/staff':adminStaff,'/admin/settings':adminOrganization,'/admin/billing':adminBilling,'/admin/audit-logs':adminAudit,'/admin/sales':()=>adminComingSoon('Counter sales'),'/admin/pricing':()=>adminComingSoon('Pricing'),'/admin/customers':()=>adminComingSoon('Customers'),'/admin/branding':()=>adminComingSoon('Branding'),'/admin/security':()=>adminComingSoon('Security'),'/admin/data-export':()=>adminComingSoon('Data export')};(pages[p]||adminDashboard)()}
-async function adminReports(){const r=await adminApi('reports');if(r.error)return q('#admin-content').innerHTML='<h2>Reports</h2><p role="alert">'+esc(r.error)+'</p>';q('#admin-content').innerHTML='<h2>Reports</h2><p>Current organization performance.</p><div class="admin-metrics"><article><b>LKR '+Number(r.sales_total||0).toLocaleString()+'</b><span>Sales total</span></article><article><b>'+r.bookings+'</b><span>Bookings</span></article><article><b>'+r.seats_sold+'</b><span>Seats sold</span></article><article><b>'+r.refunded+'</b><span>Refunds</span></article></div><p class="note">Reports are scoped to this organization.</p>'}
-function adminBilling(){q('#admin-content').innerHTML='<h2>Billing</h2><p>Choose the plan for this cinema workspace.</p><div class="admin-metrics"><article><b>Starter</b><span>1 hall · 5 staff · 500 bookings/month</span><button disabled>Current plan</button></article><article><b>Growth</b><span>10 halls · 25 staff · unlimited bookings</span><button disabled>Available after billing setup</button></article><article><b>Enterprise</b><span>Custom limits, support, and onboarding</span><button disabled>Contact sales</button></article></div><h3>Payment provider</h3><div class="admin-list"><article><b>PayHere</b><span>Sandbox integration prepared; production activation requires a deployed HTTPS domain.</span></article></div>'}
-async function adminAudit(){const r=await adminApi('audit-logs');if(r.error)return q('#admin-content').innerHTML='<h2>Audit logs</h2><p role="alert">'+esc(r.error)+'</p>';q('#admin-content').innerHTML='<h2>Audit logs</h2><p>Recent organization activity.</p><div class="admin-list">'+(r.items||[]).map(x=>'<article><b>'+esc(x.action)+' · '+esc(x.entity)+'</b><span>'+esc(x.created_at)+' · '+esc(x.actor_id)+'</span></article>').join('')||'<p>No activity yet.</p>'+'</div>'}
-async function adminBookings(){q('#admin-content').innerHTML='<h2>Bookings</h2><label>Search by ticket code or email<input id="booking-query" onkeydown="if(event.key===\'Enter\')searchBookings()"></label><button class="play" onclick="searchBookings()">Search</button><div id="booking-results" class="admin-list"></div>';searchBookings()}
-async function searchBookings(){const term=encodeURIComponent(q('#booking-query')?.value.trim()||'');const r=await adminApi('bookings'+(term?'?q='+term:''));q('#booking-results').innerHTML=r.error?'<p role="alert">'+esc(r.error)+'</p>':(r.items||[]).map(b=>'<article><b>'+esc(b.code)+'</b><span>'+esc(b.email)+' · '+Number(b.total||0).toLocaleString()+' LKR · '+(b.checked_in_at?'Checked in':'Not checked in')+'</span></article>').join('')||'<p>No bookings found.</p>'}
-async function adminDashboard(){const r=await adminApi('dashboard');if(r.error)return q('#admin-content').innerHTML='<p role="alert">'+esc(r.error)+'</p>';q('#admin-content').innerHTML='<h2>Today</h2><div class="admin-metrics"><article><b>'+r.bookings+'</b><span>Bookings</span></article><article><b>'+r.seats_sold+'</b><span>Seats sold</span></article><article><b>LKR '+Number(r.sales_total||0).toLocaleString()+'</b><span>Sales total</span></article></div><h3>Shows filling up</h3><div class="admin-list">'+(r.shows||[]).map(s=>{const pct=s.capacity?Math.round(s.seats_sold/s.capacity*100):0;return '<article><b>'+esc(s.time_label)+'</b><span>'+esc(s.film_id)+' · '+s.seats_sold+'/'+s.capacity+' seats ('+pct+'%)</span></article>'}).join('')+'</div>'}
-async function adminOrganization(){const r=await adminApi('organization');if(r.error)return q('#admin-content').innerHTML='<p role="alert">'+esc(r.error)+'</p>';q('#admin-content').innerHTML='<h2>Cinema setup</h2><p>Update the public identity used across your cinema site.</p><label>Cinema name<input id="org-name" value="'+esc(r.name||'')+'" required></label><label>Logo URL<input id="org-logo" type="url" value="'+esc(r.logo_url||'')+'" placeholder="https://..."></label><label>Primary colour<input id="org-primary" type="color" value="'+(r.primary_color||'#4fd1c5')+'"></label><label>Background colour<input id="org-secondary" type="color" value="'+(r.secondary_color||'#0f1d33')+'"></label><label>Default language<select id="org-language"><option value="en">English</option><option value="ta">Tamil</option><option value="si">Sinhala</option></select></label><label>Currency<input id="org-currency" value="'+esc(r.currency||'LKR')+'" maxlength="3"></label><p id="form-msg" role="alert"></p><button class="play" onclick="saveOrganization()">Save setup</button>';q('#org-language').value=r.default_language||'en'}
-async function saveOrganization(){const b={name:q('#org-name').value.trim(),logo_url:q('#org-logo').value.trim(),primary_color:q('#org-primary').value,secondary_color:q('#org-secondary').value,default_language:q('#org-language').value,currency:q('#org-currency').value.trim().toUpperCase()};if(!b.name||!/^[A-Z]{3}$/.test(b.currency))return q('#form-msg').textContent='Enter a cinema name and a 3-letter currency code.';const r=await adminWrite('organization','PATCH',b);if(r.error)return q('#form-msg').textContent=r.error;document.title=b.name+' · CineSeat';q('#form-msg').textContent='Saved. Refresh the public site to see the branding.'}
-async function adminStaff(){const r=await adminApi('staff');q('#admin-content').innerHTML='<h2>Staff</h2><p>Supabase will email the invitation. The staff member then signs in with the same code flow.</p><label>Staff email<input id="staff-email" type="email" autocomplete="email"></label><label>Role<select id="staff-role"><option value="manager">Manager</option><option value="counter">Counter</option><option value="owner">Owner</option></select></label><button class="play" onclick="inviteStaff()">Invite staff</button><p id="staff-msg" role="status"></p><div class="admin-list">'+(r.items||[]).map(m=>`<article><b>${esc(m.user_id)}</b><select onchange="changeStaffRole('${m.user_id}',this.value)"><option ${m.role==='owner'?'selected':''}>owner</option><option ${m.role==='manager'?'selected':''}>manager</option><option ${m.role==='counter'?'selected':''}>counter</option></select><button onclick="removeStaff('${m.user_id}')">Remove</button></article>`).join('')+'</div>'}
-async function inviteStaff(){const email=q('#staff-email').value.trim(),role=q('#staff-role').value;if(!/^\S+@\S+\.\S+$/.test(email))return q('#staff-msg').textContent='Enter a valid email.';const r=await adminWrite('staff','POST',{email,role});q('#staff-msg').textContent=r.error||'Invitation sent.';if(!r.error)adminStaff()}
-async function adminWrite(path,method,body){const r=await fetch((window.APP_CONFIG.API_URL||'')+'/api/admin/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json',Origin:location.origin},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({error:'Invalid server response'}));return j.success?j.data:{error:j.error||'Request failed.'}}
-async function changeStaffRole(id,role){const r=await adminWrite('staff/'+id,'PATCH',{role});if(r.error)alert(r.error);adminStaff()}
-async function removeStaff(id){if(!confirm('Remove this staff member?'))return;const r=await adminWrite('staff/'+id,'DELETE');if(r.error)alert(r.error);adminStaff()}
-const field=(id,label,type='text')=>`<label>${label}<input id="${id}" type="${type}" required></label>`;
-async function archiveAdmin(resource,id,back){if(!confirm('Archive this item?'))return;const r=await adminWrite(resource+'/'+id,'DELETE');if(r.error)return alert(r.error);back()}
-async function adminFilms(){const r=await adminApi('films');q('#admin-content').innerHTML='<h2>Films</h2><button class="play" onclick="filmForm()">Add film</button><div class="admin-list">'+(r.items||[]).map(f=>`<article><b>${esc(f.title)}</b><button onclick="filmForm(${JSON.stringify(f).replace(/"/g,'&quot;')})">Edit</button><button onclick="archiveAdmin('films','${f.id}',adminFilms)">Archive</button></article>`).join('')+'</div>'}
-function filmForm(f={}){q('#admin-content').innerHTML=`<h2>${f.id?'Edit':'Add'} film</h2>${field('fid','Film ID')}${field('ftitle','Title')}${field('fposter','Poster URL')}${field('fbackdrop','Backdrop URL')}<label>Overview<textarea id="fabout" required></textarea></label><p id="form-msg" role="alert"></p><button class="play" onclick="saveFilm('${f.id||''}')">Save film</button>`;['fid','ftitle','fposter','fbackdrop','fabout'].forEach((id,i)=>q('#'+id).value=[f.id,f.title,f.poster,f.image,f.about][i]||'')}
-async function saveFilm(id){const b={id:id||q('#fid').value.trim(),title:q('#ftitle').value.trim(),poster:q('#fposter').value.trim(),image:q('#fbackdrop').value.trim(),about:q('#fabout').value.trim()};if(!b.id||!b.title||!b.about)return q('#form-msg').textContent='Film ID, title and overview are required.';const r=await adminApi('films'+(id?'/'+id:''),b);if(r.error)return q('#form-msg').textContent=r.error;adminFilms()}
-async function adminHalls(){const r=await adminApi('halls');q('#admin-content').innerHTML='<h2>Halls</h2><button class="play" onclick="hallForm()">Add hall</button><div class="admin-list">'+(r.items||[]).map(h=>`<article><b>${esc(h.name)}</b><span>${esc(h.cinema_name)}</span><button onclick="archiveAdmin('halls','${h.id}',adminHalls)">Archive</button></article>`).join('')+'</div>'}
-function hallForm(){q('#admin-content').innerHTML=`<h2>Add hall</h2>${field('hname','Hall name')}${field('hcinema','Cinema')}<label>Layout rows<textarea id="hrows" placeholder="SSS..SSS\nSSSSSSSS\nPPP..PPP" required></textarea></label><p>Use S=Standard, P=Premium, W=wheelchair, .=aisle.</p><p id="form-msg" role="alert"></p><button class="play" onclick="saveHall()">Save hall</button>`}
-async function saveHall(){const rows=q('#hrows').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!rows.length||rows.some(x=>!/^[SPW.]+$/.test(x)))return q('#form-msg').textContent='Rows may contain only S, P, W and .';const seats=[];rows.forEach((row,row_index)=>{let n=0;[...row].forEach((c,col_index)=>{if(c!=='.')seats.push({id:String.fromCharCode(65+row_index)+(++n),row_index,col_index,seat_type:c==='P'?'P':'S'})})});const r=await adminApi('halls',{id:'hall-'+Date.now(),name:q('#hname').value.trim(),cinema_name:q('#hcinema').value.trim(),rows,prices:{S:{adult:1400,child:1100},P:{adult:1800,child:1500}},seats});if(r.error)return q('#form-msg').textContent=r.error;adminHalls()}
-async function adminShows(){const r=await adminApi('shows');q('#admin-content').innerHTML='<h2>Showtimes</h2><button class="play" onclick="showForm()">Add showtime</button><div class="admin-list">'+(r.items||[]).map(s=>`<article><b>${esc(s.show_date)} · ${esc(s.time_label)}</b><span>${esc(s.film_id)} / ${esc(s.hall_id)}</span><button onclick="archiveAdmin('shows','${s.id}',adminShows)">Archive</button></article>`).join('')+'</div>'}
-function showForm(){q('#admin-content').innerHTML=`<h2>Add showtime</h2>${field('sfilm','Film ID')}${field('shall','Hall ID')}${field('sdate','Date','date')}${field('stime','Time','time')}<p id="form-msg" role="alert"></p><button class="play" onclick="saveShow()">Save showtime</button>`}
-async function saveShow(){const b={id:'show-'+Date.now(),film_id:q('#sfilm').value.trim(),hall_id:q('#shall').value.trim(),show_date:q('#sdate').value,time_label:q('#stime').value};if(!b.film_id||!b.hall_id||!b.show_date||!b.time_label)return q('#form-msg').textContent='All showtime fields are required.';const r=await adminApi('shows',b);if(r.error)return q('#form-msg').textContent=r.error;adminShows()}
-// The shared router calls admin(); this file does not start a page on its own.
+function adminAuthError(e) {
+  const s = String(e || '');
+  if (/rate|too many/i.test(s)) return 'Too many requests. Please wait and try again.';
+  if (/expired|invalid|token|code/i.test(s)) return 'Wrong or expired code. Request a new code.';
+  if (/reach|network|fetch/i.test(s)) return 'Server unreachable. Check your connection and try again.';
+  if (/send|smtp|email/i.test(s)) return 'Email could not be sent. Try again later.';
+  return s || 'Something went wrong. Please try again.';
+}
+function adminLogin() {
+  history.replaceState({ v: 'admin-login' }, '', '/admin/login');
+  app.innerHTML =
+    '<section class="admin-shell"><div class="admin-card admin-auth"><p class="eyebrow">CINEMA STAFF</p><h1>Staff sign in</h1><p>Use your invited CineSeat staff email. We will send a secure one-time code.</p><form id="admin-email-step" onsubmit="adminSendCode();return false"><label>Email<input id="admin-email" type="email" autocomplete="email" required></label><button id="admin-send" class="play" type="submit">Send code</button></form><div id="admin-code-step" hidden></div><p id="admin-msg" role="status" aria-live="polite"></p><p class="admin-login-note">Customers should use the normal Account sign-in.</p><a class="link" href="/">Back to CineSeat</a></div></section>';
+}
+function adminCodeStep() {
+  q('#admin-email-step').hidden = true;
+  q('#admin-code-step').hidden = false;
+  q('#admin-code-step').innerHTML =
+    '<p>Code sent to <b>' +
+    esc(q('#admin-email').value) +
+    '</b></p><div class="row"><input id="admin-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code" placeholder="6-digit code"><button id="admin-verify" class="play" onclick="adminVerify()">Sign in</button></div><div class="row"><a href="#" class="link" id="admin-resend" onclick="adminResend();return false">Resend code in 60s</a><a href="#" class="link" onclick="adminChangeEmail();return false">Change email</a></div>';
+  q('#admin-code').focus();
+  q('#admin-code').oninput = () =>
+    (q('#admin-code').value = q('#admin-code').value.replace(/\D/g, '').slice(0, 6));
+  q('#admin-code').onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      adminVerify();
+    }
+  };
+  let n = 60;
+  clearInterval(adminOtpTimer);
+  adminOtpTimer = setInterval(() => {
+    const link = q('#admin-resend');
+    if (!link) return clearInterval(adminOtpTimer);
+    link.textContent = n > 0 ? 'Resend code in ' + n + 's' : 'Resend code';
+    link.onclick = n > 0 ? null : adminResend;
+    if (n <= 0) clearInterval(adminOtpTimer);
+    n--;
+  }, 1000);
+}
+function adminChangeEmail() {
+  clearInterval(adminOtpTimer);
+  q('#admin-email-step').hidden = false;
+  q('#admin-code-step').hidden = true;
+  q('#admin-email').disabled = false;
+  q('#admin-send').disabled = false;
+  q('#admin-send').textContent = 'Send code';
+  q('#admin-email').focus();
+}
+async function adminSendCode() {
+  const email = q('#admin-email').value.trim(),
+    btn = q('#admin-send');
+  if (!/^\S+@\S+\.\S+$/.test(email))
+    return (q('#admin-msg').textContent = 'Enter a valid email address.');
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  const r = await api('/api/account/code', { email, staff: true });
+  if (r.error) {
+    btn.disabled = false;
+    btn.textContent = 'Send code';
+    return (q('#admin-msg').textContent = adminAuthError(r.error));
+  }
+  q('#admin-msg').textContent = '';
+  adminCodeStep();
+}
+async function adminResend() {
+  const link = q('#admin-resend');
+  if (!link || !link.textContent.endsWith('code')) return;
+  link.onclick = null;
+  const r = await api('/api/account/code', { email: q('#admin-email').value.trim(), staff: true });
+  if (r.error) return (q('#admin-msg').textContent = adminAuthError(r.error));
+  adminCodeStep();
+}
+async function adminVerify() {
+  const btn = q('#admin-verify'),
+    code = q('#admin-code').value;
+  if (!/^\d{6}$/.test(code)) return (q('#admin-msg').textContent = 'Enter the 6-digit code.');
+  btn.disabled = true;
+  btn.textContent = 'Signing in…';
+  const r = await api('/api/account/verify', { email: q('#admin-email').value, code });
+  if (r.error) {
+    btn.disabled = false;
+    btn.textContent = 'Sign in';
+    return (q('#admin-msg').textContent = adminAuthError(r.error));
+  }
+  admin();
+}
+
+// One route list drives both navigation and access checks.
+const sharedStaff = ['/admin', '/admin/bookings', '/admin/check-in'];
+const managementPages = [
+  ...sharedStaff,
+  '/admin/films',
+  '/admin/halls',
+  '/admin/shows',
+  '/admin/pricing',
+  '/admin/customers',
+  '/admin/reports',
+  '/admin/audit-logs',
+];
+const deferred = [
+  '/admin/billing',
+  '/admin/subscription',
+  '/admin/integrations',
+  '/admin/delete-organization',
+];
+const ADMIN_PERMISSIONS = {
+  counter: ['/admin', '/admin/sales', ...sharedStaff.slice(1)],
+  manager: managementPages,
+  owner: [
+    ...managementPages,
+    '/admin/staff',
+    '/admin/settings',
+    '/admin/branding',
+    '/admin/security',
+    '/admin/data-export',
+    ...deferred,
+  ],
+};
+const staffPages = {};
+const staffLabel = (path) =>
+  path === '/admin'
+    ? 'Dashboard'
+    : path === '/admin/check-in'
+      ? 'Check-in'
+      : path
+          .slice(7)
+          .replaceAll('-', ' ')
+          .replace(/^./, (c) => c.toUpperCase());
+const money = (n) => 'LKR ' + Number(n).toLocaleString('en-US');
+const notice = (t) => `<p class="desk-note">${esc(t)}</p>`;
+const metrics = (items) =>
+  `<div class="desk-metrics">${items.map(([label, value]) => `<article><span>${esc(label)}</span><strong>${esc(String(value))}</strong></article>`).join('')}</div>`;
+const cards = (items, render, empty) =>
+  items.length
+    ? `<div class="desk-list">${items.map((item, i) => `<article>${render(item, i)}</article>`).join('')}</div>`
+    : notice(empty);
+const field = (name, label, value = '', attrs = 'required') =>
+  `<label>${esc(label)}<input name="${name}" value="${esc(String(value ?? ''))}" ${attrs}></label>`;
+const selectField = (name, label, options, value) =>
+  `<label>${esc(label)}<select required name="${name}">${options
+    .map((o) => {
+      const [id, title] = Array.isArray(o) ? o : [o, o];
+      return `<option value="${esc(String(id))}" ${id === value ? 'selected' : ''}>${esc(title)}</option>`;
+    })
+    .join('')}</select></label>`;
+const submitButton = (label) => `<button class="play" type="submit">${esc(label)}</button>`;
+const staffForm = (id, html, label) =>
+  `<form id="${id}">${html}${submitButton(label)}<p role="status"></p></form>`;
+function onSubmit(root, selector, action) {
+  for (const form of root.querySelectorAll(selector))
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (form.dataset.busy) return;
+      const values = Object.fromEntries(new FormData(form));
+      const status = form.querySelector('[role=status]');
+      form.dataset.busy = '1';
+      status.textContent = 'Working…';
+      const buttons = [...form.querySelectorAll('button:not(:disabled),select,input,textarea')].filter(
+        (x) => !x.disabled,
+      );
+      buttons.forEach((x) => (x.disabled = true));
+      try {
+        const result = await action(values, form);
+        status.textContent = result?.error || result || '';
+      } catch {
+        status.textContent = 'Unable to complete this action. Please try again.';
+      } finally {
+        delete form.dataset.busy;
+        buttons.forEach((x) => (x.disabled = false));
+      }
+    };
+}
+function adminDenied() {
+  app.innerHTML = `<section class="admin-shell"><div class="admin-card"><h1>Access denied</h1><p>Your role cannot use this page.</p><a href="/account">Account</a> · <a href="/admin">Dashboard</a></div></section>`;
+}
+let adminVersion = 0;
+async function admin() {
+  const version = ++adminVersion;
+  clearTimeout(adminIdle);
+  clearInterval(adminOtpTimer);
+  nav('');
+  const path = routePath();
+  app.innerHTML = '<section class="admin-shell" role="status">Checking staff access…</section>';
+  const access = await adminApi('access');
+  if (version !== adminVersion || routePath() !== path) return;
+  if (access.status === 401 || access.signedOut) return adminLogin();
+  if (access.status === 403) return adminDenied();
+  if (access.error) {
+    app.innerHTML = `<section class="admin-shell"><p role="alert">${esc(access.error)}</p><button onclick="admin()">Retry</button></section>`;
+    return;
+  }
+  if (path === '/admin/login') history.replaceState({}, '', '/admin');
+  const page = routePath(),
+    links = ADMIN_PERMISSIONS[access.role] || [];
+  if (!links.includes(page)) return adminDenied();
+  app.innerHTML = `<section class="admin-shell desk"><aside>
+ <p class="eyebrow">${esc(access.role)}</p>
+ <div class="desk-links">${links.map((url) => `<a href="${url}" ${url === page ? 'aria-current="page"' : ''}>${staffLabel(url)}${deferred.includes(url) ? '<small>Coming soon</small>' : ''}</a>`).join('')}</div>
+ <button id="staff-exit">Sign out</button></aside>
+ <section class="admin-card"><div class="desk-heading"><h1>${staffLabel(page)}</h1><button id="reload-desk">Refresh</button></div>
+ <div id="admin-content"></div></section></section>`;
+  q('#staff-exit').onclick = async () => {
+    const result = await api('/api/account/logout', {});
+    if (!result.error || result.status === 401) location.replace('/admin/login');
+    else alert(result.error);
+  };
+  q('#reload-desk').onclick = () => loadDesk(access);
+  q('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  resetStaffIdle();
+  await loadDesk(access);
+}
+function resetStaffIdle() {
+  clearTimeout(adminIdle);
+  const exit = q('#staff-exit');
+  if (exit)
+    adminIdle = setTimeout(() => {
+      if (exit.isConnected) exit.click();
+    }, 1800000);
+}
+for (const event of ['pointerdown', 'keydown', 'input']) app.addEventListener(event, resetStaffIdle);
+addEventListener('pageshow', (e) => {
+  if (e.persisted && location.pathname.startsWith('/admin')) admin();
+});
+async function loadDesk(access, message = '') {
+  const page = routePath(),
+    root = q('#admin-content');
+  if (!root) return;
+  const content = document.createElement('div');
+  root.replaceChildren(content);
+  if (deferred.includes(page)) {
+    content.innerHTML = notice('Coming soon');
+    return;
+  }
+  const render = staffPages[page];
+  if (!render) {
+    content.innerHTML = notice('Not built yet');
+    return;
+  }
+  content.innerHTML = '<p role="status">Loading…</p>';
+  try {
+    const data = await adminApi(
+      page === '/admin' ? 'dashboard' : page === '/admin/check-in' ? 'access' : page.slice(7),
+    );
+    if (!content.isConnected) return;
+    if (data.status === 403 || data.status === 401) return admin();
+    if (data.error) {
+      content.innerHTML = `<p role="alert">${esc(data.error)}</p>`;
+      return;
+    }
+    render(content, data, access, (text) => content.isConnected && loadDesk(access, text));
+    if (message) content.insertAdjacentHTML('afterbegin', `<p role="status">${esc(message)}</p>`);
+  } catch {
+    content.innerHTML = '<p role="alert">Unable to display this page. Refresh to try again.</p>';
+  }
+}

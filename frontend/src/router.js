@@ -1,9 +1,13 @@
 // Single entry router. Page modules expose render functions; startup code must not
 // choose a page independently of the current URL.
 const routePath=()=>location.pathname.replace(/\/+$/,'')||'/';
-const route=()=>{
+const route=async()=>{
  const p=routePath();
  if(p==='/admin'||p==='/admin/login'||p.startsWith('/admin/'))return window.admin();
+ if(!['/account','/help','/terms','/privacy','/refund-policy'].includes(p)&&!p.startsWith('/ticket/')){
+  try{await catalogReady}catch{return staticPage('Catalogue unavailable','<a href="/">Try again</a>')}
+  if(routePath()!==p)return;
+ }
  if(/^\/movies\/[^/]+$/.test(p))return window.customerMovieDetails();
  if(p==='/checkout')return window.checkoutPage();
  if(/^\/ticket\/[^/]+$/.test(p))return window.ticketPage();

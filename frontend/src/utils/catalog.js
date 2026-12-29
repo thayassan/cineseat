@@ -8,7 +8,7 @@ const films=[
 const halls={small:['SSS..SSS','SSSSSSSS','SSSSSSSS','PPP..PPP'],large:['SSSSSS..SSSSSS','SSSSSS..SSSSSS','SSSSSS..SSSSSS','SSSSSS..SSSSSS','PPPPPP..PPPPPP','PPPPPP..PPPPPP']};
 const shows=[{id:'1830',time:'6:30 PM',hall:'small'},{id:'2115',time:'9:15 PM',hall:'large'}];
 const prices={S:{adult:1400,child:1100},P:{adult:1800,child:1500}};
-const seats=h=>halls[h].flatMap((r,i)=>{let n=0;return [...r].map((c,col)=>c=='.'?null:{id:'ABCDEF'[i]+(++n),row:i,col,type:c}).filter(Boolean)});
+const layout=rows=>rows.flatMap((r,i)=>{let n=0;return [...r].map((c,col)=>c=='.'?null:{id:String.fromCharCode(65+i)+(++n),row:i,col,type:c}).filter(Boolean)});
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date());
-x.core={today,films,shows,halls,prices,seats};
+x.core={today,films,shows,halls,prices,layout,rates:{},seats:h=>layout(halls[h])};
 })(window);

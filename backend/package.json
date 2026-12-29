@@ -1,1 +1,16 @@
-{"name":"cineseat-backend","version":"1.0.0","private":true,"scripts":{"start":"node src/server.js","test":"node --test tests/*.test.js"},"engines":{"node":">=18"},"dependencies":{"@supabase/supabase-js":"^2.57.4"}}
+{
+  "name": "cineseat-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "seed:test-users": "node scripts/seed-test-users.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.4"
+  }
+}

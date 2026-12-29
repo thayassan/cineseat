@@ -4,7 +4,7 @@ const draw2d=raw.draw;
 const state=()=>({selected:S.seats,taken:S.taken});
 function setMode(m){mode=m;try{localStorage.setItem('seatmode',m)}catch{}draw()}
 raw.draw=()=>{const key=S.film+S.show,old=q('#hall3d');
- const show=C.shows.find(x=>x.id==S.show),map=C.seats(show.hall),need=S.adult+S.child,total=S.seats.reduce((t,id,i)=>t+C.prices[map.find(x=>x.id==id).type][i<S.adult?'adult':'child'],0);
+ const show=C.shows.find(x=>x.id==S.show),map=C.seats(show.hall),need=S.adult+S.child,total=S.seats.reduce((t,id,i)=>t+ratesFor(S.show)[map.find(x=>x.id==id).type][i<S.adult?'adult':'child'],0);
  if(mode=='3d'&&old&&old.dataset.key==key){const n=app.querySelectorAll('.counts b');n[0].textContent=S.adult;n[1].textContent=S.child;q('.bar').outerHTML=bar(total,need,'details()','Continue',S.seats.length==need);old.contentWindow.postMessage(state(),'*');return}
  draw2d();
  q('.counts').insertAdjacentHTML('beforebegin',`<div class="pills" role="group" aria-label="Seat view">${['3d','2d'].map(m=>`<button class="${mode==m?'on':''}" aria-pressed="${mode==m}" onclick="setMode('${m}')">${m.toUpperCase()} view</button>`).join('')}</div>`);

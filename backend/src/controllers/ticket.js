@@ -1,4 +1,12 @@
-const {ok,fail}=require('../utils/respond'),{tokenOf}=require('../middleware/auth');
-const canViewTicket=(booking,user,membership)=>booking.user_id===user.id||Boolean(membership&&membership.organization_id===booking.organization_id);
-module.exports=async({req,res,supabase},code)=>{const token=tokenOf(req);if(!token)return fail(res,401,'Please sign in.',{signedOut:true});const c=supabase.client(token),{data:{user},error}=await c.auth.getUser();if(error||!user)return fail(res,401,'Please sign in.',{signedOut:true});const admin=supabase.admin;const {data:b,error:be}=await admin.from('bookings').select('code,email,total,created_at,show_id,film_id,user_id,organization_id,booking_seats(seat_id)').eq('code',decodeURIComponent(code)).maybeSingle();if(be||!b)return fail(res,404,'Ticket not found.');let m=null;if(b.user_id!==user.id){const x=await admin.from('organization_members').select('organization_id').eq('user_id',user.id).eq('organization_id',b.organization_id).limit(1).maybeSingle();m=x.data;if(!canViewTicket(b,user,m))return fail(res,403,'Access denied.')}const [{data:f},{data:s}]=await Promise.all([admin.from('films').select('title').eq('id',b.film_id).maybeSingle(),admin.from('shows').select('show_date,time_label').eq('id',b.show_id).maybeSingle()]);return ok(res,{code:b.code,email:b.email,total:b.total,date:b.created_at?.slice(0,10),show_id:b.show_id,film_id:b.film_id,film_title:f?.title||b.film_id,show_date:s?.show_date||'',show_time:s?.time_label||'',seats:(b.booking_seats||[]).map(x=>x.seat_id)})};
-module.exports.canViewTicket=canViewTicket;
+const { ok, fail } = require('../utils/respond'),
+  { tokenOf } = require('../middleware/auth');
+module.exports = async ({ req, res, supabase }, code) => {
+  const token = tokenOf(req);
+  if (!token) return fail(res, 401, 'Please sign in.', { signedOut: true });
+  const { data: b, error } = await supabase
+    .client(token)
+    .rpc('customer_ticket', { p_code: decodeURIComponent(code) });
+  if (error) return fail(res, error.code === 'PGRST301' ? 401 : 503, 'Cannot load ticket.');
+  if (!b) return fail(res, 404, 'Ticket not found.');
+  return ok(res, { ...b, film_title: b.film, show_date: b.date, show_time: b.time });
+};

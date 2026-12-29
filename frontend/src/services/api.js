@@ -1,7 +1,7 @@
 const C=window.core,app=document.getElementById('app');let S;const demo=false;
 const q=s=>app.querySelector(s);
 const API=window.APP_CONFIG.API_URL.replace(/\/$/,'');
-const catalogReady=api('/api/catalog').then(r=>{if(!r.films)throw new Error(r.error||'Catalogue unavailable');C.films.splice(0,C.films.length,...r.films);if(r.shows?.length)C.shows.splice(0,C.shows.length,...r.shows.map(s=>({id:s.id,time:s.time_label,hall:s.hall_id,film:s.film_id})));if(r.halls?.length)Object.assign(C.halls,Object.fromEntries(r.halls.map(h=>[h.id,h.rows])));return r});
+const catalogReady=api('/api/catalog').then(r=>{if(!r.films)throw new Error(r.error||'Catalogue unavailable');C.films.splice(0,C.films.length,...r.films);if(r.shows)C.shows.splice(0,C.shows.length,...r.shows.filter(s=>!s.show_date||s.show_date===C.today()).map(s=>({id:s.id,time:s.time_label,hall:s.hall_id,film:s.film_id})));for(const h of r.halls||[])C.rates[h.id]=h.prices||C.prices;if(r.halls?.length)Object.assign(C.halls,Object.fromEntries(r.halls.map(h=>[h.id,h.rows])));return r});
 api('/api/tenant').then(r=>{const o=r.organization;if(!o)return;document.documentElement.style.setProperty('--accent',o.primary_color);document.documentElement.style.setProperty('--bg',o.secondary_color);document.title=o.name+' · CineSeat';const logo=document.querySelector('.logo');if(logo)logo.textContent=o.name}).catch(()=>{});
 // Returns the data on success, or {error}. The server sends {success,data,error}.
 let refreshInFlight;
@@ -9,6 +9,6 @@ async function refreshSession(){if(!refreshInFlight)refreshInFlight=fetch(API+'/
 async function api(url,body,retried=false){
  try{const r=await fetch(API+url,{credentials:'include',...(body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   if(r.status===401&&!retried&&url!='/api/account/refresh'&&await refreshSession())return api(url,body,true);
-  const j=await r.json();return j.success?j.data:{taken:[],...j.data,error:j.error}}
+  const j=await r.json();return j.success?j.data:{taken:[],...j.data,error:j.error,status:r.status}}
  catch{return{error:'Cannot reach the server. Please try again.',taken:[],films:null}}
 }

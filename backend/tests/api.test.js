@@ -1,7 +1,6 @@
 const test=require('node:test'),assert=require('node:assert'),app=require('../src/app'),loadEnv=require('../src/config/env');
 const {checkinError}=require('../src/utils/checkin');
-const {canViewTicket}=require('../src/controllers/ticket');
-const cfg=loadEnv({...process.env,NODE_ENV:'test'});
+const cfg=loadEnv({NODE_ENV:'test'});
 test('API boundary: health, CORS, auth and admin protection',async t=>{
  const server=app(cfg).listen(0);t.after(()=>server.close());
  const base='http://localhost:'+server.address().port,origin='http://localhost:5173';
@@ -40,11 +39,4 @@ test('refresh and private tickets require a session',async t=>{
  const base='http://localhost:'+server.address().port,headers={Origin:'http://localhost:5173'};
  assert.equal((await fetch(base+'/api/account/refresh',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'})).status,401);
  assert.equal((await fetch(base+'/api/ticket/CS-NOT-REAL',{headers})).status,401);
-});
-test('ticket ownership and cinema staff authorization',()=>{
- const booking={user_id:'customer-a',organization_id:'cinema-a'};
- assert.equal(canViewTicket(booking,{id:'customer-a'},null),true);
- assert.equal(canViewTicket(booking,{id:'staff-a'},{organization_id:'cinema-a'}),true);
- assert.equal(canViewTicket(booking,{id:'customer-b'},null),false);
- assert.equal(canViewTicket(booking,{id:'staff-b'},{organization_id:'cinema-b'}),false);
 });

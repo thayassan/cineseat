@@ -104,5 +104,18 @@ After the existing booking lifecycle migration, check these migrations in order 
 3. `20261230030000_owner.sql` installs staff access controls, branding, exports and the last-owner check.
 4. `20261230040000_customer_test_booking.sql` permits a customer to release their own eligible online test booking. Paid and counter bookings are excluded.
 5. [20261231010000_staff_authentication.sql](../backend/supabase/migrations/20261231010000_staff_authentication.sql) enforces staff login methods and MFA, tracks active staff sessions, records sign-ins, and protects ticket and owner operations. Apply it before using this version of the staff API. The migration uses Supabase Auth's session table and signed JWT claims.
+6. [20261231020000_homepage_banners.sql](../backend/supabase/migrations/20261231020000_homepage_banners.sql) adds private banner artwork, the public schedule and audited manager and owner edits.
+
+The hosted CineSeat project records steps 1–5 together as `cineseat_counter_management_owner_customer_and_staff_authentication` and step 6 as `homepage_banners`. Treat those entries as applied. Compare migration names and schema before syncing an existing database, since the hosted timestamps differ from the filenames.
 
 Use a development database first. The seed script creates Auth users and inserts database records. Run it only after confirming the project and aliases. The environment guard cannot identify a production database behind a development configuration. Changing server environment variables requires a backend restart.
+
+
+## Homepage and showtimes
+
+1. Sign in as a manager or owner. Publish films in **Films**, set a hall's layout and prices, and schedule dates in **Shows**. Quick booking uses these screenings. Without upcoming screenings, customers see catalogue search.
+2. Open [Banners](http://localhost:5173/admin/banners). Choose a published film, enable it, set its priority and choose 5–20 seconds per slide. Lower numbers appear first. Dates follow Colombo time and include the end date.
+3. Optionally upload a wide desktop image and a portrait mobile image. Choose PNG, JPEG or WebP up to 10 MB per file. The browser compresses the artwork before saving. Without a mobile image the desktop artwork is used. Select **Use default artwork** and save to clear an override.
+4. Check the homepage on a phone and a desktop. The first ten active banners appear in priority order. Without active banners, the slideshow selects films with screenings, then falls back to the catalogue. A single slide stays still. With multiple slides you can pause, swipe or use the arrows. Reduced motion starts paused.
+
+Saved films, reminders and the notification list are local to the browser tab. Offers are samples. Checkout creates test bookings without charging a card.

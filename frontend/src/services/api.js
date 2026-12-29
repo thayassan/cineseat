@@ -7,33 +7,46 @@ const API = window.APP_CONFIG.API_URL.replace(/\/$/, '');
 let refreshInFlight,
   refreshVersion = 0,
   lastRefresh = false;
-const catalogReady = api('/api/catalog').then((r) => {
+async function loadCatalogue() {
+  const r = await api('/api/catalog');
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
-  C.films.splice(0, C.films.length, ...r.films);
+  C.films.splice(0, C.films.length, ...r.films.map(filmMedia));
+  C.banners = r.banners || [];
+  C.hallNames = Object.fromEntries((r.halls || []).map((h) => [h.id, h.name]));
   if (r.shows)
     C.shows.splice(
       0,
       C.shows.length,
       ...r.shows
-        .filter((s) => !s.show_date || s.show_date === C.today())
-        .map((s) => ({ id: s.id, time: s.time_label, hall: s.hall_id, film: s.film_id })),
+        .filter((s) => !s.show_date || s.show_date >= C.today())
+        .map((s) => ({
+          id: s.id,
+          date: s.show_date || C.today(),
+          time: s.time_label,
+          hall: s.hall_id,
+          film: s.film_id,
+        }))
+        .sort(
+          (a, b) =>
+            a.date.localeCompare(b.date) || calendarTime(a.time).localeCompare(calendarTime(b.time)),
+        ),
     );
   for (const h of r.halls || []) C.rates[h.id] = h.prices || C.prices;
-  if (r.halls?.length)
-    Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
+  if (r.halls?.length) Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
   return r;
-});
+}
+let catalogReady = loadCatalogue();
 catalogReady.catch(() => {}); // Staff pages work independently of the public catalogue.
 function applyBrand(o) {
   if (!o) return;
   C.cinema = o.name;
   document.querySelectorAll('[data-cinema]').forEach((el) => (el.textContent = o.name));
-  document.documentElement.style.setProperty('--accent', o.primary_color);
-  document.documentElement.style.setProperty('--bg', o.secondary_color);
+  if (o.primary_color) document.documentElement.style.setProperty('--accent', o.primary_color);
+  if (o.secondary_color) document.documentElement.style.setProperty('--bg', o.secondary_color);
   document.title = o.name + ' · CineSeat';
-  const logo = document.querySelector('.logo');
+  const logo = document.querySelector('.logo span');
   if (logo) {
-    logo.textContent = o.name;
+    logo.textContent = o.name === 'Default Cinema' ? 'CineSeat' : o.name;
     if (/^\/logos\/[a-zA-Z0-9_-]+\.(png|jpg|webp)$/.test(o.logo_url)) {
       const image = document.createElement('img');
       image.alt = '';

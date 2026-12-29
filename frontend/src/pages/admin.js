@@ -8,6 +8,15 @@ async function adminApi(path, body) {
     if ((await confirmOwnerAction()) && current === routePath()) return api(url, body);
     return { error: 'Action cancelled.' };
   }
+  if (
+    body &&
+    !result.error &&
+    !result.step &&
+    ['banners', 'films', 'halls', 'shows', 'pricing'].includes(path)
+  ) {
+    catalogReady = loadCatalogue();
+    await catalogReady.catch(() => {});
+  }
   if (path !== 'access' && result.step && routePath().startsWith('/admin')) staffNext(result);
   return result;
 }
@@ -16,6 +25,7 @@ const sharedStaff = ['/admin', '/admin/bookings', '/admin/check-in'];
 const managementPages = [
   ...sharedStaff,
   '/admin/films',
+  '/admin/banners',
   '/admin/halls',
   '/admin/shows',
   '/admin/pricing',
@@ -43,15 +53,35 @@ const ADMIN_PERMISSIONS = {
   ],
 };
 const staffPages = {};
+const sectionIcon = {
+  sales: 'ticket',
+  bookings: 'ticket',
+  'check-in': 'check',
+  films: 'movies',
+  banners: 'image',
+  halls: 'grid',
+  shows: 'calendar',
+  pricing: 'settings',
+  customers: 'account',
+  reports: 'chart',
+  'audit-logs': 'list',
+  staff: 'account',
+  settings: 'settings',
+  branding: 'image',
+  security: 'shield',
+  'data-export': 'export',
+};
 const staffLabel = (path) =>
   path === '/admin'
     ? 'Dashboard'
-    : path === '/admin/check-in'
-      ? 'Check-in'
-      : path
-          .slice(7)
-          .replaceAll('-', ' ')
-          .replace(/^./, (c) => c.toUpperCase());
+    : path === '/admin/banners'
+      ? 'Homepage banners'
+      : path === '/admin/check-in'
+        ? 'Check-in'
+        : path
+            .slice(7)
+            .replaceAll('-', ' ')
+            .replace(/^./, (c) => c.toUpperCase());
 const money = (n) => 'LKR ' + Number(n).toLocaleString('en-US');
 const notice = (t) => `<p class="desk-note">${esc(t)}</p>`;
 const metrics = (items) =>
@@ -81,9 +111,9 @@ function onSubmit(root, selector, action) {
       const status = form.querySelector('[role=status]');
       form.dataset.busy = '1';
       status.textContent = 'Working…';
-      const buttons = [
-        ...form.querySelectorAll('button:not(:disabled),select,input,textarea'),
-      ].filter((x) => !x.disabled);
+      const buttons = [...form.querySelectorAll('button:not(:disabled),select,input,textarea')].filter(
+        (x) => !x.disabled,
+      );
       buttons.forEach((x) => (x.disabled = true));
       try {
         const result = await action(values, form);
@@ -121,11 +151,15 @@ async function admin() {
     links = ADMIN_PERMISSIONS[access.role] || [];
   if (!links.includes(page)) return adminDenied();
   app.innerHTML = `<section class="admin-shell desk"><aside>
- <p class="eyebrow">${esc(access.role)}</p>
- <div class="desk-links">${links.map((url) => `<a href="${url}" ${url === page ? 'aria-current="page"' : ''}>${staffLabel(url)}${deferred.includes(url) ? '<small>Coming soon</small>' : ''}</a>`).join('')}</div>
+ <div class="desk-tools"><p class="eyebrow">${esc(access.role)}</p><button class="circle" id="toggle-desk" aria-label="Toggle sidebar" aria-expanded="true">${icon('menu')}</button></div>
+ <div class="desk-links">${links.map((url) => `<a href="${url}" ${url === page ? 'aria-current="page"' : ''} aria-label="${staffLabel(url)}" title="${staffLabel(url)}">${icon(sectionIcon[url.slice(7)])}<span>${staffLabel(url)}${deferred.includes(url) ? '<small>Coming soon</small>' : ''}</span></a>`).join('')}</div>
  <button id="staff-exit">Sign out</button></aside>
- <section class="admin-card"><div class="desk-heading"><h1>${staffLabel(page)}</h1><button id="reload-desk">Refresh</button></div>
+ <section class="admin-card"><div class="desk-heading"><h1>${staffLabel(page)}</h1><button id="reload-desk">${icon('refresh')}Refresh</button></div>
  <div id="admin-content"></div></section></section>`;
+  q('#toggle-desk').onclick = () => {
+    const compact = q('.desk').classList.toggle('compact');
+    q('#toggle-desk').setAttribute('aria-expanded', String(!compact));
+  };
   q('#staff-exit').onclick = async () => {
     const result = await api('/api/account/logout', {});
     if (!result.error || result.status === 401) location.replace('/admin/login');
@@ -154,8 +188,7 @@ function resetStaffIdle() {
     call('logout');
   }, 30 * 60000);
 }
-for (const event of ['pointerdown', 'keydown', 'input'])
-  app.addEventListener(event, resetStaffIdle);
+for (const event of ['pointerdown', 'keydown', 'input']) app.addEventListener(event, resetStaffIdle);
 addEventListener('pageshow', (e) => {
   if (e.persisted && location.pathname.startsWith('/admin')) admin();
 });
@@ -188,6 +221,19 @@ async function loadDesk(access, message = '') {
       return;
     }
     render(content, data, access, (text) => content.isConnected && loadDesk(access, text));
+    rise(content);
+    for (const value of content.querySelectorAll('.desk-metrics strong')) {
+      if (!/^\d+$/.test(value.textContent) || motionPreference.matches) continue;
+      const total = Number(value.textContent),
+        start = performance.now();
+      function step(now) {
+        if (!value.isConnected) return;
+        const p = Math.min(1, Math.max(0, (now - start) / 380));
+        value.textContent = String(Math.round(total * (1 - (1 - p) ** 3)));
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
     if (message) content.insertAdjacentHTML('afterbegin', `<p role="status">${esc(message)}</p>`);
   } catch {
     content.innerHTML = '<p role="alert">Unable to display this page. Refresh to try again.</p>';

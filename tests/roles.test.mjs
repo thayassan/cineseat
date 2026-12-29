@@ -13,6 +13,7 @@ const manager = [
   'halls',
   'shows',
   'pricing',
+  'banners',
   'customers',
   'reports',
   'audit-logs',

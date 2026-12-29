@@ -19,6 +19,13 @@ const routes = {
   'POST security': [owners, 'own_cinema', 'security_change', 'action id'],
   'GET data-export': [owners, 'own_cinema', 'data-export'],
   'POST data-export': [owners, 'own_cinema', 'export', 'dataset'],
+  'GET banners': [management, 'edit_banners', 'banners', 'id'],
+  'POST banners': [
+    management,
+    'edit_banners',
+    'save_banner',
+    'id enabled starts ends priority seconds desktop mobile',
+  ],
   'GET films': [management, 'manage_cinema', 'films'],
   'POST films': [
     management,
@@ -62,6 +69,20 @@ async function guard(ctx, roles, op) {
 function validate(op, args, fields) {
   if (Object.keys(args).some((key) => !fields.split(' ').includes(key)))
     throw new HttpError(400, 'Unsupported field.');
+  if (op === 'save_banner') {
+    for (const side of ['desktop', 'mobile']) {
+      const value = args[side];
+      if (value === undefined || value === '') continue;
+      const image = typeof value === 'string' && Buffer.from(value, 'base64');
+      if (
+        !image ||
+        image.toString('ascii', 0, 4) !== 'RIFF' ||
+        image.toString('ascii', 8, 12) !== 'WEBP' ||
+        image.readUInt32LE(4) !== image.length - 8
+      )
+        throw new HttpError(400, 'Use a valid WebP banner.');
+    }
+  }
   if (op === 'bookings')
     args.q = String(args.q || '')
       .trim()
@@ -90,7 +111,10 @@ module.exports = async (ctx) => {
   const [roles, fn, op, fields = ''] = route;
   const { client, org, user, role } = await guard(ctx, roles, op);
   if (!fn) return ok(res, { role, organization_id: org, user_id: user.id });
-  const args = req.method === 'GET' ? Object.fromEntries(url.searchParams) : await readJson(req);
+  const args =
+    req.method === 'GET'
+      ? Object.fromEntries(url.searchParams)
+      : await readJson(req, op === 'save_banner' ? 705000 : 5000);
   validate(op, args, fields);
   if (op === 'membership' && args.action === 'invite') {
     args.email = String(args.email || '')
@@ -113,7 +137,9 @@ module.exports = async (ctx) => {
     if (['P0001', '23505', '23P01'].includes(error.code))
       throw new HttpError(
         409,
-        error.code === '23505' ? 'Already reserved. Refresh availability and try again.' : error.message,
+        error.code === '23505'
+          ? 'Already reserved. Refresh availability and try again.'
+          : error.message,
       );
     if (/^22|^23/.test(error.code)) throw new HttpError(400, 'Check the information entered.');
     throw new HttpError(503, 'Unable to load or save cinema data. Try again.');

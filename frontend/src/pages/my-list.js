@@ -1,6 +1,32 @@
-// My List, pointer light and busy state
-raw.myList=()=>{nav('list');const l=C.films.filter(f=>list.has(f.id));
- app.innerHTML='<h2>My List</h2>'+(l.length?'<div class="cards">'+l.map(f=>`<div class="saved">${card(f)}<button onclick="list.delete('${f.id}');myList();save(true)">Remove</button></div>`).join('')+'</div>':'<p>Nothing saved yet.</p><div class="row"><button class="main" onclick="movies()">Browse movies</button></div>');scrollTo(0,0)};
-if(view.v=='myList'){restoring=true;myList();restoring=false}
-addEventListener('pointermove',e=>{const b=e.target.closest?.('button');if(!b||e.pointerType!='mouse')return;const r=b.getBoundingClientRect();b.style.setProperty('--x',e.clientX-r.left+'px');b.style.setProperty('--y',e.clientY-r.top+'px');if(b.matches('.card2,.clip,.poster')){b.style.setProperty('--mx',e.clientX-r.left+'px');b.style.setProperty('--my',e.clientY-r.top+'px')}},{passive:true});
-const send_=window.pay;window.pay=async()=>{const b=q('.bar .main');if(b){b.disabled=true;b.textContent='Confirming…'}await send_();if(b?.isConnected){b.disabled=false;b.textContent='Confirm (test booking)'}};
+raw.myList = () => {
+  nav('list');
+  const films = C.films.filter((f) => list.has(f.id));
+  app.innerHTML =
+    '<div class="head"><h1>My List</h1><a href="/movies">Browse movies ' +
+    icon('arrow') +
+    '</a></div>' +
+    (films.length
+      ? '<div class="cards"></div>'
+      : '<section class="empty glass"><h2>Save a film for later</h2><p>Use the bookmark on a film to keep it in this tab.</p><button class="main" onclick="movies()">Browse movies</button></section>');
+  if (films.length) renderCards(q('.cards'), films);
+  scrollTo(0, 0);
+};
+const send_ = window.pay;
+window.pay = async () => {
+  const b = q('.bar .main');
+  if (b?.disabled) return;
+  if (b) {
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    b.textContent = 'Confirming…';
+  }
+  try {
+    await send_();
+  } finally {
+    if (b?.isConnected) {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+      b.textContent = 'Confirm (test booking)';
+    }
+  }
+};

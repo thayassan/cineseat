@@ -14,7 +14,7 @@ the selected/default cinema.
 
 ### Customer
 
-`/`, `/movies`, `/movie/:id`, `/my-list`, `/account`, `/checkout`,
+`/`, `/movies`, `/movies/:id`, `/my-list`, `/account`, `/checkout`,
 `/booking/result`, `/ticket/:code`, `/help`, `/terms`, `/privacy`, and
 `/refund-policy`.
 
@@ -32,7 +32,7 @@ search bookings, and check in tickets. Refunds are disabled by default.
 ### Manager
 
 `/admin`, `/admin/bookings`, `/admin/check-in`, `/admin/films`,
-`/admin/halls`, `/admin/shows`, `/admin/pricing`, `/admin/customers`,
+`/admin/halls`, `/admin/shows`, `/admin/pricing`, `/admin/banners`, `/admin/customers`,
 `/admin/reports`, and `/admin/audit-logs`.
 
 Managers can operate cinema content and bookings but cannot manage owners,

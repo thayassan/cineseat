@@ -1,5 +1,5 @@
 const staticPage = (title, body) => {
-  nav('home');
+  nav('');
   app.innerHTML = `<section class="panel static-page"><p class="eyebrow">CINESEAT</p><h1>${title}</h1>${body}</section>`;
 };
 function customerMovieDetails() {
@@ -23,9 +23,12 @@ async function checkoutPage(choose = false) {
     selected = S;
   const r = await api('/api/taken?show=' + encodeURIComponent(S.show));
   if (path !== routePath() || selected !== S) return;
-  if (r.error) return staticPage('Could not load seats', '<button onclick="route()">Try again</button>');
+  if (r.error)
+    return staticPage('Could not load seats', '<button onclick="route()">Try again</button>');
   S.taken = r.taken;
-  S.seats = S.seats.filter((id) => !S.taken.includes(id) && C.seats(show.hall).some((s) => s.id === id));
+  S.seats = S.seats.filter(
+    (id) => !S.taken.includes(id) && C.seats(show.hall).some((s) => s.id === id),
+  );
   if (choose || S.seats.length !== S.adult + S.child) {
     if (!choose) history.replaceState({}, '', '/movies/' + encodeURIComponent(S.film));
     view = { v: 'draw' };
@@ -57,8 +60,11 @@ async function ticketPage(result = false) {
     );
   staticPage(
     result ? 'Booking result' : 'Ticket',
-    ticketSummary(r) +
-      `<div class="row"><button id="download">Download ticket</button><button id="calendar">Add to calendar</button>${result ? `<a href="/ticket/${encodeURIComponent(r.code)}">Open ticket</a>` : ''}<a href="/account">Account</a></div>`,
+    (result && ['confirmed', 'paid'].includes(r.status)
+      ? '<span class="admit">' + icon('check') + 'Booking confirmed</span>'
+      : '') +
+      ticketSummary(r) +
+      `<div class="row"><button class="play" id="download">Download ticket</button><button id="calendar">Add to calendar</button>${result ? `<a href="/ticket/${encodeURIComponent(r.code)}">Open ticket</a>` : ''}<a href="/account">Account</a></div>`,
   );
   q('#download').onclick = () => save_('ticket', r);
   q('#calendar').onclick = () => save_('ics', r);
@@ -67,7 +73,7 @@ function customerHelp() {
   staticPage(
     'Help',
     `<p class="note">DRAFT FOR REVIEW</p>
- <h2>Find a screening</h2><p>Open Movies and select a film to see today’s times. Select the number of adults and children, then choose adult seats first. Grey seats are already reserved.</p>
+ <h2>Find a screening</h2><p>Open Movies and select a film to see available dates and times. Select the number of adults and children, then choose adult seats first. Grey seats are already reserved.</p>
  <h2>Finish a booking</h2><p>Select Continue and confirm. Sign in with Google or enter the latest code sent to your email. Seats are checked again before confirmation. If one was taken, choose a replacement.</p>
  <h2>Find a ticket</h2><p>Sign in to <a href="/account">Account</a> with the email used for booking. Select View ticket and show it to staff. For a counter purchase, bring your printed ticket.</p>
  <h2>Need support?</h2><p>[Add the cinema’s support address and service hours before launch.]</p>

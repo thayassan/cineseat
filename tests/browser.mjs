@@ -49,9 +49,13 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         body: readFileSync('frontend/dist' + file),
         contentType: file.endsWith('.css')
           ? 'text/css'
-          : file.endsWith('.js')
-            ? 'text/javascript'
-            : 'text/html',
+          : file.endsWith('.svg')
+            ? 'image/svg+xml'
+            : file.endsWith('.woff2')
+              ? 'font/woff2'
+              : file.endsWith('.js')
+                ? 'text/javascript'
+                : 'text/html',
       });
     }
     const headers = {
@@ -69,10 +73,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       if (path === '/api/tenant') return ok({});
       if (path === '/api/taken') {
         const taken = (
-          await root.query('select seat_availability($1,$2) taken', [
-            org,
-            url.searchParams.get('show'),
-          ])
+          await root.query('select seat_availability($1,$2) taken', [org, url.searchParams.get('show')])
         ).rows[0].taken;
         return ok({ taken });
       }
@@ -98,9 +99,8 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         );
       }
       if (path.startsWith('/api/ticket/')) {
-        const b = (
-          await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)])
-        ).rows[0].b;
+        const b = (await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)]))
+          .rows[0].b;
         if (!b) return deny();
         return ok(b);
       }
@@ -169,6 +169,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       (await page.locator('.desk').count())
     ) {
       const pageName = new URL(page.url()).pathname.split('/').at(-1);
+      await page.waitForTimeout(450);
       await page.screenshot({
         path: process.env.STAFF_PREVIEW + '/' + pageName + '-' + page.viewportSize().width + '.png',
       });
@@ -197,7 +198,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.locator('[data-seat=A1]').click();
   await field('method').selectOption('card');
   await button('Record sale').click();
-  await page.locator('.print-ticket').waitFor();
+  await page.locator('.print-ticket .qr svg').waitFor();
   const code = await page.locator('.receipt b').textContent();
   await check();
   await page.goBack();
@@ -224,6 +225,26 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   }
 
   user = 1;
+  await visit('/admin');
+  await page.getByText('Today’s counter sales').waitFor();
+  await visit('/admin/banners');
+  const art = await page.locator('.desk-heading').screenshot();
+  await page
+    .locator('[data-upload="desktop"]')
+    .setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: art });
+  await page.waitForFunction(() =>
+    document.querySelector('[data-preview=desktop]')?.src.startsWith('data:image/webp'),
+  );
+  await field('seconds').fill('9');
+  await button('Save banner').click();
+  await page.getByText('Banner saved.').waitFor();
+  const active = (await root.query('select active_banners($1) list', [org])).rows[0].list;
+  assert.equal(active[0].desktop, true);
+  assert.equal(active[0].seconds, 9);
+  await page.waitForFunction(() =>
+    document.querySelector('[data-preview=desktop]')?.src.startsWith('data:image/webp'),
+  );
+  await check();
   await visit('/admin/staff');
   await page.getByText('Access denied').waitFor();
   await visit('/admin/sales');
@@ -235,6 +256,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       'halls',
       'shows',
       'pricing',
+      'banners',
       'customers',
       'reports',
       'audit-logs',
@@ -335,7 +357,32 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.setViewportSize({ width: 390, height: 844 });
   const go = (p) => page.goto('http://localhost:5173' + p);
   await go('/');
-  await page.getByRole('heading', { name: 'Welcome.' }).waitFor();
+  const headline = page.locator('.spotlight h1');
+  const first = await headline.textContent();
+  await page.waitForFunction((t) => document.querySelector('.spotlight h1').textContent !== t, first, {
+    timeout: 12500,
+  });
+  await button('Pause slideshow').click();
+  await button('Previous film').click();
+  assert.equal(await headline.textContent(), first);
+  await button('Next film').click();
+  assert.notEqual(await headline.textContent(), first);
+  const bookmark = page.locator('.feature-actions [data-save]');
+  await bookmark.click();
+  assert.equal(await bookmark.getAttribute('aria-pressed'), 'true');
+  await bookmark.click();
+  await button('Play slideshow').click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await button('Play slideshow').waitFor();
+  for (const width of [320, 768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await check();
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await button('Find seats').click();
+  await page.locator('.map').waitFor();
+  await page.goBack();
+  await headline.waitFor();
   await page.getByRole('button', { name: 'Movies', exact: true }).first().click();
   await page.locator('.card2').filter({ hasText: 'The Last Ferry' }).first().click();
   await page.locator('[data-left]').first().waitFor();
@@ -358,6 +405,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.getByRole('link', { name: 'Open ticket' }).click();
   await page.reload();
   await page.locator('.receipt').waitFor();
+  await page.locator('.receipt .qr svg').waitFor();
   await page.getByText(/Seats B1, B2/).waitFor();
   await page.goBack();
   await page.locator('.receipt').waitFor();
@@ -375,6 +423,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     '/halls',
     '/shows',
     '/pricing',
+    '/banners',
     '/customers',
     '/reports',
     '/audit-logs',
@@ -414,10 +463,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       await check();
       await page.reload();
       await page.locator('[aria-current="page"]').waitFor();
-      assert.equal(
-        await page.locator('[aria-current="page"]').getAttribute('href'),
-        '/admin' + path,
-      );
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '/admin' + path);
       await page.getByRole('link', { name: path ? 'Dashboard' : 'Bookings', exact: true }).click();
       await page.waitForURL('**/admin' + (path ? '' : '/bookings'));
       await page.goBack();

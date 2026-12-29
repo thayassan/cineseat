@@ -35,6 +35,7 @@ async function authAction(card, action) {
   } catch {
     status.textContent = 'Unable to finish. Please try again.';
   } finally {
+    if(card.isConnected && status.textContent) motion(card,[{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],180);
     delete card.dataset.busy;
     controls.forEach((el) => (el.disabled = false));
   }

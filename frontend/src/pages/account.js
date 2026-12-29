@@ -34,7 +34,7 @@ const tiles = (l) =>
     : '<p>None yet.</p>';
 function profile(u) {
   panel(
-    `My profile</h2><p>${esc(u.email)}</p><div class="row"><input id="nm" aria-label="Name" placeholder="Name" maxlength="60" value="${esc(u.name)}"><input id="mb" type="tel" aria-label="Mobile" placeholder="Mobile number" maxlength="15" value="${esc(u.mobile)}"><button class="play" onclick="saveMe()">Save</button></div><p id="msg" role="status"></p><h2>My tickets</h2><h3>Upcoming</h3>` +
+    `My profile</h2><section class="profile glass"><p>${esc(u.email)}</p><div class="row"><label>Name<input id="nm" aria-label="Name" placeholder="Name" maxlength="60" value="${esc(u.name)}"></label><label>Mobile<input id="mb" type="tel" aria-label="Mobile" placeholder="Mobile number" maxlength="15" value="${esc(u.mobile)}"></label><button class="play" onclick="saveMe()">Save</button></div><p id="msg" role="status"></p></section><h2>My tickets</h2><h3>Upcoming</h3>` +
       tiles(u.bookings.filter((b) => b.date >= C.today())) +
       '<h3>Past</h3>' +
       tiles(u.bookings.filter((b) => !(b.date >= C.today()))) +
@@ -64,6 +64,7 @@ async function leave(a) {
   last = '';
   S = null;
   list.clear();
+  reminders.clear();
   view = { v: 'account' };
   save(true);
   signIn();

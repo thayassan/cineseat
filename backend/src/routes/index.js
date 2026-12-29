@@ -28,14 +28,26 @@ module.exports = async (ctx) => {
       .eq('organization_id', cfg.organizationId);
     return ok(res, { films: error || (!data?.length && !cfg.prod) ? films.list() : data || [] });
   }
+  const artwork = /^GET \/api\/banners\/([a-f0-9-]{36})\/(desktop|mobile)$/.exec(route);
+  if (artwork && cfg.organizationId) {
+    const { data, error } = await ctx.supabase.db.rpc('active_banners', {
+      p_org: cfg.organizationId,
+      asset: artwork[1],
+      portrait: artwork[2] === 'mobile',
+    });
+    if (error || !data) throw new HttpError(404, 'Banner unavailable.');
+    res.writeHead(200, {
+      'Content-Type': 'image/webp',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=60',
+    });
+    return res.end(Buffer.from(data, 'base64'));
+  }
   if (route === 'GET /api/catalog') {
     const org = cfg.organizationId;
     if (!org) throw new HttpError(503, 'Configure the default cinema.');
     let fq = ctx.supabase.db.from('films').select('*').eq('hidden', false).eq('active', true),
-      hq = ctx.supabase.db
-        .from('halls')
-        .select('id,name,rows,prices,cinema_name')
-        .eq('active', true),
+      hq = ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
         .select('id,film_id,hall_id,show_date,time_label')
@@ -46,11 +58,12 @@ module.exports = async (ctx) => {
       hq = hq.eq('organization_id', org);
       sq = sq.eq('organization_id', org);
     }
-    const [{ data: fs, error: fe }, { data: hs, error: he }, { data: ss, error: se }] =
-      await Promise.all([fq, hq, sq]);
+    const [{ data: fs, error: fe }, { data: hs, error: he }, { data: ss, error: se }, banners] =
+      await Promise.all([fq, hq, sq, ctx.supabase.db.rpc('active_banners', { p_org: org })]);
     const dbFilms = fs || [];
     return ok(res, {
       films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
+      banners: banners.data || [],
       halls: hs || [],
       shows: ss || [],
       error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,

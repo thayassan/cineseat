@@ -5,16 +5,20 @@ let kept;
 try {
   kept = JSON.parse(sessionStorage.getItem('cs2'));
   for (const id of kept?.list || []) list.add(id);
+  for (const title of kept?.reminders || []) reminders.add(title);
   S = kept?.st?.S || null;
 } catch {}
 function save() {
   if (location.pathname.startsWith('/admin')) return;
   try {
-    sessionStorage.setItem('cs2', JSON.stringify({ st: { ...view, S }, list: [...list] }));
+    sessionStorage.setItem(
+      'cs2',
+      JSON.stringify({ st: { ...view, S }, list: [...list], reminders: [...reminders] }),
+    );
     history.replaceState({ v: view.v }, '');
   } catch {}
 }
-const raw = { account, home, film, movies, myList, lastTicket, draw, details, pay };
+const raw = { account, lastTicket, draw, details, pay };
 // Route changes push one entry. Editing the current selection replaces it.
 const paths = {
   account: '/account',

@@ -1,10 +1,13 @@
 function ticketSummary(b) {
-  return `<div class="receipt"><h3>${esc(b.film)}</h3><b>${esc(b.code)}</b>
+  const qr = qrcode(0, 'M');
+  qr.addData(String(b.code));
+  qr.make();
+  return `<div class="receipt"><div class="qr" role="img" aria-label="Ticket QR">${qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}</div><h3>${esc(b.film)}</h3><b>${esc(b.code)}</b>
  <p>${esc(b.date)} · ${esc(b.time)} · ${esc(b.hall)}</p>
  <p>Seats ${esc(b.seats.join(', '))}<br>${b.adult} adult · ${b.child} child</p>
  <strong>${money(b.total)}</strong> · ${esc(b.tender || 'Online')} · ${esc(b.status)}</div>`;
 }
-staffPages['/admin'] = (root, { items, today }) => {
+staffPages['/admin'] = (root, { items, today }, access) => {
   const sold = items.reduce((n, s) => n + s.taken.length, 0);
   root.innerHTML =
     notice('Today · ' + today + ' · Colombo') +
@@ -21,6 +24,30 @@ staffPages['/admin'] = (root, { items, today }) => {
  <div>${s.taken.length} / ${s.capacity} seats sold<progress value="${s.taken.length}" max="${s.capacity || 1}"></progress></div></div>`,
       'No shows scheduled for today.',
     );
+  if (!today || !['manager', 'owner'].includes(access.role)) return;
+  const totals = document.createElement('section');
+  totals.className = 'daily-sales';
+  totals.innerHTML = notice('Loading counter sales…');
+  root.append(totals);
+  adminApi('reports?' + new URLSearchParams({ from: today, to: today })).then((r) => {
+    if (!totals.isConnected) return;
+    if (r.error || !r.items) {
+      totals.innerHTML = notice(r.error || 'Sales unavailable.');
+      return;
+    }
+    const amount = (channel) =>
+      r.items.filter((row) => row.channel === channel).reduce((sum, row) => sum + Number(row.total), 0);
+    const cash = amount('cash'),
+      card = amount('card');
+    totals.innerHTML =
+      '<h2>Today’s counter sales</h2>' +
+      metrics([
+        ['Cash', money(cash)],
+        ['Card', money(card)],
+        ['Total recorded', money(cash + card)],
+      ]) +
+      '<a href="/admin/reports">View reports</a>';
+  });
 };
 
 staffPages['/admin/bookings'] = (root, data, access, reload) => {

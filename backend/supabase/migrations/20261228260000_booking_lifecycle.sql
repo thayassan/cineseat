@@ -1,0 +1,10 @@
+alter table public.bookings add column if not exists status text not null default 'confirmed' check (status in ('pending_payment','confirmed','paid','payment_failed','cancelled','refunded','checked_in'));
+alter table public.bookings add column if not exists cancelled boolean not null default false;
+alter table public.bookings add column if not exists payment_status text not null default 'not_required' check (payment_status in ('not_required','pending','paid','failed','refunded'));
+alter table public.bookings add column if not exists payment_id text;
+alter table public.bookings add column if not exists paid_at timestamptz;
+alter table public.bookings add column if not exists cancelled_at timestamptz;
+alter table public.bookings add column if not exists cancelled_by uuid references auth.users(id);
+alter table public.bookings add column if not exists checked_in_at timestamptz;
+alter table public.bookings add column if not exists checked_in_by uuid references auth.users(id);
+create index if not exists bookings_status_idx on public.bookings(organization_id,status,created_at);

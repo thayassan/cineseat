@@ -47,6 +47,7 @@ alter table public.bookings enable row level security;
 alter table public.booking_seats enable row level security;
 
 create policy "profiles own read" on public.profiles for select to authenticated using ((select auth.uid()) = id);
+create policy "profiles own insert" on public.profiles for insert to authenticated with check ((select auth.uid()) = id);
 create policy "profiles own update" on public.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 create policy "catalogue public read" on public.films for select to anon, authenticated using (active);
 create policy "halls public read" on public.halls for select to anon, authenticated using (true);

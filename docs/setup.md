@@ -20,4 +20,4 @@ Tests: `cd backend && npm test`; build: `cd frontend && npm run build`.
 ## Deploy
 Run the backend on a Node host with `NODE_ENV=production`, a specific `FRONTEND_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_KEY`, and `TRUST_PROXY=1`. Publish the frontend `dist/` directory with `API_URL=https://your-api`.
 
-Use one site/proxy domain where possible. Cross-site cookies require correct HTTPS, SameSite and CORS settings.
+For Vercel + Render, set the frontend build variable `API_URL` to an empty value so browser calls remain same-origin. `vercel.json` proxies `/api/*` to `https://cineseat-api.onrender.com/api/*`; replace that hostname with the actual Render service URL before deploying. Set the Render `FRONTEND_ORIGINS` to the exact Vercel origin, set `TRUST_PROXY=1`, and use HTTPS. Keep `COOKIE_SAMESITE=Lax` when using the Vercel proxy. Verify `/api/health`, login, logout, and an admin permission denial after deployment.

@@ -3,8 +3,10 @@
 const routePath=()=>location.pathname.replace(/\/+$/,'')||'/';
 const route=()=>{
  const p=routePath();
- if(p==='/admin'||p==='/admin/login')return window.admin();
+ if(p==='/admin'||p==='/admin/login'||p.startsWith('/admin/'))return window.admin();
  if(p==='/account')return window.account();
+ if(p==='/movies')return window.movies();
+ if(p==='/my-list')return window.myList();
  if(p==='/')return window.home();
  return window.home();
 };

@@ -11,6 +11,6 @@ module.exports=async ctx=>{const{req,res,url,cfg,limit}=ctx,route=req.method+' '
  if(route==='POST /api/book'){limit(cfg,req,'book',20,600000);return booking.book(ctx)}
  if(route==='POST /api/payhere/checkout'){limit(cfg,req,'payhere',20,600000);return payhere.checkout(ctx)}
  if(url.pathname.startsWith('/api/admin/'))return admin(ctx);
- const a=/^(?:POST|GET) \/api\/account\/(code|verify|me|update|logout|delete)$/.exec(route);
+ const a=/^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|delete)$/.exec(route);
  if(a){if(a[1]==='code'||a[1]==='verify')limit(cfg,req,'auth',15,600000);return account(ctx,a[1])}
  throw new HttpError(404,'Not found.')};

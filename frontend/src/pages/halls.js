@@ -424,17 +424,15 @@ function hallDesigner(ctx, h, mode) {
       const frame = document.createElement('iframe');
       frame.title = '3D hall preview';
       area.replaceChildren(frame);
-      frame.srcdoc = SEAT3D.replace('__CFG__', () =>
-        JSON.stringify({
-          preview: true,
-          prices: hallRates(Object.fromEntries(new FormData(form))),
-          title: input('name').value || 'Preview',
-          cols: rows[0].length,
-          seats: map,
-          selected: [],
-          taken,
-        }).replace(/</g, '\\u003c'),
-      );
+      renderHallFrame(frame, {
+        preview: true,
+        prices: hallRates(Object.fromEntries(new FormData(form))),
+        title: input('name').value || 'Preview',
+        cols: rows[0].length,
+        seats: map,
+        selected: [],
+        taken,
+      });
     } else if (tab === 'customer') {
       area.innerHTML = '<div class="seats">' + seatButtons(map, rows, [], taken, false) + '</div>';
     } else {

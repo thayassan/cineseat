@@ -29,18 +29,43 @@ const soon = [];
 function lastTicket() {
   return ticketPage(true);
 }
+let pickRequest = 0;
 async function pick(f, s) {
   if (!s) return;
   if (C.shows.find((x) => x.id === s)?.film) f = C.shows.find((x) => x.id === s).film;
   const previous = routePath();
-  S = { film: f, show: s, adult: 2, child: 0, seats: [], email: '' };
+  let party = { adult: 2, child: 0 };
+  try {
+    const { adult, child } = JSON.parse(sessionStorage.getItem('cs-party') || '{}');
+    if (
+      Number.isInteger(adult) &&
+      Number.isInteger(child) &&
+      adult >= 0 &&
+      child >= 0 &&
+      adult + child >= 1 &&
+      adult + child <= 8
+    )
+      party = { adult, child };
+  } catch {}
+  const request = ++pickRequest;
   const availability = await api('/api/taken?show=' + encodeURIComponent(s));
-  if (previous !== routePath() || S?.show !== s) return;
+  if (previous !== routePath() || request !== pickRequest) return;
   if (availability.error)
     return staticPage('Seat availability unavailable', '<a href="/movies">Browse films</a>');
-  if (availability.open === false) return closedCheckout();
-  S.deadline = availability.deadline;
-  S.taken = availability.taken;
+  const screening = C.shows.find((show) => show.id === s);
+  if (!screening || screeningState(screening, availability).disabled) {
+    notify('This screening is full or closed. Please choose another time.');
+    return;
+  }
+  S = {
+    film: f,
+    show: s,
+    ...party,
+    seats: [],
+    email: '',
+    deadline: availability.deadline,
+    taken: unavailableSeats(availability),
+  };
   save(true);
   draw();
   scrollTo(0, 0);
@@ -49,6 +74,9 @@ function count(k, d) {
   const n = S[k] + d;
   if (n < 0 || S.adult + S.child + d > 8 || S.adult + S.child + d < 1) return;
   S[k] = n;
+  try {
+    sessionStorage.setItem('cs-party', JSON.stringify({ adult: S.adult, child: S.child }));
+  } catch {}
   while (S.seats.length > S.adult + S.child) {
     const group = C.group(C.seats(C.shows.find((s) => s.id === S.show).hall), S.seats.at(-1));
     S.seats = S.seats.filter((x) => !group.includes(x));
@@ -62,7 +90,11 @@ function toggle(id) {
     group.some((x) => S.taken.includes(x)) ||
     S.seats.length + group.length > S.adult + S.child
   )
-    return notify('Choose enough tickets for the full pair.');
+    return notify(
+      group.length > 1
+        ? 'Choose enough tickets for the full pair.'
+        : 'Deselect a seat or increase the ticket count.',
+    );
   else S.seats.push(...group);
   draw();
 }
@@ -75,29 +107,32 @@ function draw() {
       t + ratesFor(S.show)[map.find((s) => s.id == id).type][i < S.adult ? 'adult' : 'child'],
     0,
   );
-  const x = q('.map')?.scrollLeft || 0;
   app.innerHTML =
     steps(1, 'film(S.film)') +
-    `<h2>Choose your seats · ${esc(show.time)}</h2>` +
+    `<div class="seat-heading"><h2>Choose your seats</h2><small>${esc(C.films.find((f) => f.id === S.film)?.title)} · ${showLabel(show)} · ${esc(C.hallNames[show.hall])}</small></div>` +
     '<div class="counts glass">' +
     ['adult', 'child']
       .map(
         (k) =>
-          `<div><span>${k == 'adult' ? 'Adults' : 'Children'}<small>LKR ${ratesFor(S.show).S[k].toLocaleString()} / ${ratesFor(S.show).P[k].toLocaleString()}</small></span><button aria-label="Fewer ${k}" onclick="count('${k}',-1)">−</button><b>${S[k]}</b><button aria-label="More ${k}" onclick="count('${k}',1)">+</button></div>`,
+          `<div><span>${k == 'adult' ? 'Adults' : 'Children'}<small>${['S', 'P']
+            .filter((type) => map.some((seat) => seat.type === type))
+            .map((type) => hallTypes[type] + ' ' + money(ratesFor(S.show)[type][k]))
+            .join(
+              '<br>',
+            )}</small></span><button aria-label="Fewer ${k}" onclick="count('${k}',-1)">−</button><b>${S[k]}</b><button aria-label="More ${k}" onclick="count('${k}',1)">+</button></div>`,
       )
       .join('') +
     '</div>' +
-    `<div class="row"><button onclick="best()">Pick best seats for me</button></div><p class="key"><span><i style="--k:#38e1ff;--b:transparent"></i>Standard</span><span><i style="--k:#ffb13b;--b:transparent"></i>Premium</span><span><i style="--k:#ff4fa3;--b:#ff4fa3"></i>Selected</span><span><i style="--k:#4a4d57;--b:#4a4d57"></i>Booked</span><span>♿ Wheelchair</span>${extraFares(map, ratesFor(S.show))}</p><div class="map"><div class="seats">` +
+    `<div class="row seat-actions"><button onclick="best()">Pick best seats for me</button><button id="seat-undo" onclick="toggle(S.seats.at(-1))" ${S.seats.length ? '' : 'disabled'}>Undo last seat</button></div><p class="key"><span><i style="--k:#38e1ff;--b:transparent"></i>Standard</span><span><i style="--k:#ffb13b;--b:transparent"></i>Premium</span><span><i style="--k:#ff4fa3;--b:#ff4fa3"></i>Selected</span><span><i style="--k:#4a4d57;--b:#4a4d57"></i>Booked</span><span>♿ Wheelchair</span>${extraFares(map, ratesFor(S.show))}</p><div class="map" role="region" aria-label="Seat map" tabindex="0"><div class="seats">` +
     seatButtons(map, C.halls[show.hall], S.seats, S.taken, true) +
     `</div></div><div class="screen">SCREEN</div>` +
     bar(total, need, 'details()', 'Continue', S.seats.length == need);
-  q('.map').scrollLeft = x;
 }
 const bar = (total, need, go, label, ok) =>
-  `<div class="bar glass"><button onclick="${go == 'details()' ? 'film(S.film)' : 'draw()'}">‹ Back</button><div class="sum">${S.seats.length} of ${need} seats ${S.seats.join(', ')}<br><b>LKR ${total.toLocaleString()}</b></div><button class="main" ${ok ? '' : 'disabled'} onclick="${go}">${ok ? label : `Choose ${need - S.seats.length} more seat${need - S.seats.length > 1 ? 's' : ''}`}</button></div>`;
+  `<div class="bar glass"><button onclick="${go == 'details()' ? 'film(S.film)' : 'draw()'}">‹ Back</button><div class="sum" aria-live="polite">${S.seats.length} of ${need} seats ${S.seats.join(', ')}<br><b>LKR ${total.toLocaleString()}</b></div><button class="main" ${ok ? '' : 'disabled'} onclick="${go}">${ok ? label : `Choose ${need - S.seats.length} more seat${need - S.seats.length > 1 ? 's' : ''}`}</button></div>`;
 const salesClock = (value) =>
-  new Date(value).toLocaleTimeString('en-US', {
-    hour: 'numeric',
+  new Date(value).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Asia/Colombo',
   });

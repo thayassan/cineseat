@@ -9,7 +9,7 @@ const msg = (t) => {
   if (m) m.textContent = t || '';
 };
 async function account() {
-  nav('account');
+  nav(location.hash === '#my-bookings' ? 'ticket' : 'account');
   panel('Loading…</h2>');
   const u = await accountSummary();
   if (routePath() !== '/account') return;
@@ -24,6 +24,8 @@ async function account() {
 async function leave(a, everywhere = false) {
   const r = await call(a, { everywhere });
   if (r.error && r.status !== 401) return notify(r.error);
+  sessionStorage.removeItem('cinema-movie-filters');
+  sessionStorage.removeItem('cs-party');
   sessionStorage.removeItem('google-entry');
   sessionStorage.removeItem('booking-result');
   sessionStorage.removeItem('continue-checkout');

@@ -20,7 +20,7 @@ function bookingList(items) {
     const rows = items
       .filter((b) => section(b) === tab)
       .sort((a, b) => (ticketDate(a) - ticketDate(b)) * (tab === 'Upcoming' ? 1 : -1));
-    root.innerHTML = `<div class="pass-actions">${tabs.map((x) => `<button aria-pressed="${x === tab}" data-tab="${x}">${x} · ${items.filter((b) => section(b) === x).length}</button>`).join('')}</div><div class="pass-list">${rows.map((b) => `<article class="glass"><small>${esc(b.status)} · ${esc(b.code)}</small><h3>${esc(b.film)}</h3><p>${esc(b.date)} · ${esc(b.time)}<br>Seats ${esc(b.seats.join(', '))} · ${money(b.total)}</p><a href="/ticket/${encodeURIComponent(b.code)}">View ticket & manage</a></article>`).join('') || '<p>No bookings here yet.</p>'}</div>`;
+    root.innerHTML = `<div class="pass-actions">${tabs.map((x) => `<button aria-pressed="${x === tab}" data-tab="${x}">${x} · ${items.filter((b) => section(b) === x).length}</button>`).join('')}</div><div class="pass-list">${rows.map((b) => `<article class="glass"><small>${esc(b.status)} · ${esc(b.code)}</small><h3>${esc(b.film)}</h3><p>${esc(b.date)} · ${esc(b.time)}<br>Seats ${esc(b.seats.join(', '))} · ${money(b.total)}</p><a href="/ticket/${encodeURIComponent(b.code)}">View ticket & manage</a></article>`).join('') || '<p>No bookings here yet. <a href="/showtimes">Explore showtimes</a></p>'}</div>`;
     root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => render(b.dataset.tab)));
   }
   render(tabs.find((tab) => items.some((b) => section(b) === tab)) || tabs[0]);

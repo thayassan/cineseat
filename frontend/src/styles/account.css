@@ -88,11 +88,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#mast .profile-link svg:last-child {
+#mast .profile-link:has(.user-photo) svg:last-child {
   width: 15px;
   transform: rotate(90deg);
 }
-#mast .profile-link[aria-expanded='true'] svg:last-child {
+#mast .profile-link:has(.user-photo)[aria-expanded='true'] svg:last-child {
   transform: rotate(-90deg);
 }
 #open-news.has-news {

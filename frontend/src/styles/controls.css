@@ -270,10 +270,10 @@
     font-size: 11px;
     padding-inline: 1px;
   }
-  .picker:not(.full-picker) > .choose-wrap {
+  .picker > .choose-wrap {
     display: none;
   }
-  .picker:not(.full-picker) .open-picker,
+  .picker .open-picker,
   .quick-sheet .close-picker {
     display: flex;
   }

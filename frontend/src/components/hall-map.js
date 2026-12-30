@@ -10,7 +10,7 @@ function hallFrame(show, title, map, selection) {
     seats: map,
     ...selection,
   };
-  f.srcdoc = SEAT3D.replace('__CFG__', () => JSON.stringify(cfg).replace(/</g, '\\u003c'));
+  renderHallFrame(f, cfg);
   return f;
 }
 
@@ -191,4 +191,32 @@ function staffSeatMap(room, selected, taken, toggle) {
   dialog.querySelector('.main').onclick = () => dialog.close();
   dialog.addEventListener('close', () => map.destroy());
   paint();
+}
+
+// Load the 3D template only on request. All four map entry points share the same download.
+let hallTemplate;
+function renderHallFrame(frame, config) {
+  if (!hallTemplate)
+    hallTemplate = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/src/components/seat3d.js';
+      script.onload = () => (window.SEAT3D ? resolve(window.SEAT3D) : reject());
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  frame.setAttribute('aria-busy', 'true');
+  frame.srcdoc =
+    '<body style="color:#d3e4ee;background:#071525;font:16px system-ui;padding:24px">Loading 3D view…</body>';
+  hallTemplate
+    .then((html) => {
+      if (!frame.isConnected) return;
+      frame.srcdoc = html.replace('__CFG__', () => JSON.stringify(config).replace(/</g, '\\u003c'));
+      frame.removeAttribute('aria-busy');
+    })
+    .catch(() => {
+      hallTemplate = null;
+      frame.removeAttribute('aria-busy');
+      frame.srcdoc =
+        '<body style="color:#fff;background:#071525;font:16px system-ui;padding:24px">3D view unavailable. Use the 2D view or try again.</body>';
+    });
 }

@@ -60,7 +60,12 @@ async function openSection(id) {
   if (from === location.pathname) ({ list: myList, home, movies })[id]();
 }
 function nav(n) {
-  mast.querySelectorAll('[data-n]').forEach((el) => el.classList.toggle('on', el.dataset.n === n));
+  mast.querySelectorAll('[data-n]').forEach((el) => {
+    const on = el.dataset.n === n;
+    el.classList.toggle('on', on);
+    if (on) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
   mast.querySelector('dialog').close();
 }
 let toastTimer;
@@ -95,7 +100,7 @@ document.getElementById('open-search').onclick = async () => {
       return (results.textContent = 'Catalogue unavailable.');
     }
     if (!pop.open || !input.isConnected) return;
-    movies();
+    movies(true);
     q('#find').value = input.value;
     filter();
   };

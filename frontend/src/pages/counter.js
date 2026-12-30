@@ -9,11 +9,13 @@ function ticketSummary(b) {
 }
 staffPages['/admin'] = (root, { items, today }, access) => {
   const sold = items.reduce((n, s) => n + (s.sold ?? s.taken.length), 0);
+  const capacity = items.reduce((n, s) => n + Number(s.capacity || 0), 0);
   root.innerHTML =
     notice('Today · ' + today + ' · Colombo') +
     metrics([
       ['Shows', items.length],
       ['Seats sold', sold],
+      ['Occupancy', capacity ? Math.round((sold / capacity) * 100) + '%' : '—'],
       ['Tickets checked in', items.reduce((n, s) => n + s.checkins, 0)],
     ]) +
     cards(

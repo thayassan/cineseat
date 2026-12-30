@@ -14,7 +14,7 @@ const dateLabel = (date) =>
         day: 'numeric',
         month: 'short',
       });
-const showLabel = (s) => esc(dateLabel(s.date) + ' · ' + s.time);
+const showLabel = (s) => esc(dateLabel(s.date) + ' · ' + (hallClock(s.time) || s.time));
 const languages = () => [...new Set(C.films.map((f) => part(f, 1)).filter(Boolean))];
 function metadata(f) {
   return `<div class="meta">${[
@@ -38,7 +38,7 @@ const saveButton = (f, compact = false) =>
   `<button class="bookmark ${compact ? 'circle' : ''}" data-save="${esc(f.id)}" aria-pressed="${list.has(f.id)}" aria-label="${esc(savedLabel(f))}">${icon('list')}${compact ? '' : list.has(f.id) ? 'Saved' : 'My List'}</button>`;
 function card(f) {
   const show = showsFor(f)[0];
-  return `<article class="tile"><button class="card2" data-film="${esc(f.id)}"><span class="cover"><img ${imageAttrs(f)}></span><strong>${esc(f.title)}</strong><small>${[part(f, 1), part(f, 2), f.rating].filter(Boolean).map(esc).join(' · ')}</small>${show ? `<span class="next-time">${icon('ticket')}${showLabel(show)}</span>` : ''}</button>${saveButton(f, true)}</article>`;
+  return `<article class="tile"><button class="card2" data-film="${esc(f.id)}"><span class="cover"><img ${imageAttrs(f)}></span><strong>${esc(f.title)}</strong><small>${[part(f, 1), part(f, 2), f.rating].filter(Boolean).map(esc).join(' · ')}</small>${show ? `<span class="next-time">${icon('ticket')}${showLabel(show)}</span>` : comingSoon(f) ? `<span class="next-time">Coming ${esc(dateLabel(f.released))}</span>` : ''}</button>${saveButton(f, true)}</article>`;
 }
 function renderCards(el, items) {
   el.innerHTML =
@@ -80,17 +80,17 @@ app.addEventListener('click', (event) => {
 function marketing() {
   return `<section class="extras" ${soon.length ? '' : 'hidden'}><div><h2>Coming soon</h2><div class="tiles upcoming">${soon.map(([title, date], i) => `<article><h3>${esc(title)}</h3><p>${esc(date)}</p><button data-remind="${i}" aria-pressed="${reminders.has(title)}">${icon('bell')}${reminders.has(title) ? 'Reminder saved' : 'Remind me'}</button></article>`).join('')}</div></div>
  </section>
- <footer><div><strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong><p>Online cinema booking · Student demo</p></div><div class="row"><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund policy</a><a href="/admin/login">Staff sign in</a></div><p class="tmdb-credit"><img src="https://www.themoviedb.org/assets/2/v4/logos/var_1.svg" alt="TMDB" loading="lazy">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
+ <footer><div><strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong><p>Demo cinema · Test payments only</p></div><div class="row"><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund policy</a><a href="/admin/login">Staff sign in</a></div><p class="tmdb-credit"><img src="https://www.themoviedb.org/assets/2/v4/logos/var_1.svg" alt="TMDB" loading="lazy">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
 }
 function quickBook() {
   const area = q('.quick');
   const films = C.films.filter((f) => showsFor(f).length);
   if (!films.length) {
-    area.innerHTML = `<div class="quick-title">${icon('calendar')}<div><strong>Showtimes</strong><small>No screenings scheduled yet</small></div></div><form><label class="quick-search">${icon('search')}<input type="search" aria-label="Search catalogue" placeholder="Search for a movie"></label><button class="play">Browse movies ${icon('arrow')}</button></form>`;
+    area.innerHTML = `<div class="quick-title">${icon('calendar')}<div><strong>No screenings scheduled yet</strong><small>Check back for new dates</small></div></div><form><label class="quick-search">${icon('search')}<input type="search" aria-label="Search catalogue" placeholder="Search for a movie"></label><button class="play">Browse movies ${icon('arrow')}</button></form>`;
     area.querySelector('form').onsubmit = (e) => {
       e.preventDefault();
       const t = area.querySelector('input').value;
-      movies();
+      movies(true);
       q('#find').value = t;
       filter();
     };
@@ -142,23 +142,20 @@ raw.home = () => {
       '<p>No films available yet.</p><a href="/help">Booking help</a>',
     );
   const available = C.films.filter((f) => showsFor(f).length);
-  const playing = available.length ? available : C.films;
+  const playing = (available.length ? available : C.films).slice(0, 5);
   const preferred = new Set(
     C.films
       .filter((f) => list.has(f.id))
       .map((f) => part(f, 2))
       .filter(Boolean),
   );
-  const picks = available.filter((f) => !list.has(f.id) && preferred.has(part(f, 2))).slice(0, 4);
+  const picks = available
+    .filter((f) => !playing.includes(f) && !list.has(f.id) && preferred.has(part(f, 2)))
+    .slice(0, 4);
   soon.splice(
     0,
     soon.length,
-    ...C.films
-      .filter(
-        (f) =>
-          /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() && !showsFor(f).length,
-      )
-      .map((f) => [f.title, dateLabel(f.released)]),
+    ...C.films.filter(comingSoon).map((f) => [f.title, dateLabel(f.released)]),
   );
   const films = featuredFilms(),
     trailers = C.films.filter((f) => f.trailer);
@@ -166,11 +163,17 @@ raw.home = () => {
     (films.length ? featureMarkup(films) : '<h1>Find a screening</h1>') +
     `<section class="quick glass" aria-label="Quick booking"></section>
  <div class="head"><h2>${C.films.some((f) => showsFor(f).length) ? 'Now showing' : 'Movies'}</h2>
- <div class="pills" aria-label="Language filter">${['All', ...new Set(playing.map((f) => part(f, 1)).filter(Boolean))].map((l, i) => `<button aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+ <div class="pills" aria-label="Language filter">${['All', ...new Set((available.length ? available : playing).map((f) => part(f, 1)).filter(Boolean))].map((l, i) => `<button aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
  <a href="/movies">View all ${icon('arrow')}</a></div><div class="cards" id="now"></div>
  ${picks.length ? `<h2>Based on My List</h2><div class="cards">${picks.map(card).join('')}</div>` : ''}
  ${trailers.length ? `<h2>Latest trailers</h2><div class="clips">${trailers.map((f) => `<a class="clip" href="https://www.youtube.com/watch?v=${f.trailer}" target="_blank" rel="noopener noreferrer">${artwork(f)}<span>${icon('play')}</span><strong>${esc(f.title)}</strong></a>`).join('')}</div>` : ''}` +
     marketing();
+  q('.head a').onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    movies(true);
+    if (available.length) q('.movie-tabs [data-tab=now]').click();
+  };
   if (films.length) rotateFeatures(q('.spotlight'), films);
   quickBook();
   nextShows(q('#now'));
@@ -185,7 +188,9 @@ raw.home = () => {
         });
         renderCards(
           q('#now'),
-          playing.filter((f) => !i || part(f, 1) === btn.textContent),
+          i
+            ? (available.length ? available : playing).filter((f) => part(f, 1) === btn.textContent)
+            : playing,
         );
       }),
   );
@@ -206,51 +211,110 @@ raw.home = () => {
   );
   scrollTo(0, 0);
 };
-let genre = '';
+const genresOf = (f) =>
+  part(f, 2)
+    .split(',')
+    .map((g) => g.trim())
+    .filter(Boolean);
+const comingSoon = (f) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() && !showsFor(f).length;
 function filter() {
   const term = q('#find').value.trim().toLowerCase(),
-    lang = q('#lang').value;
+    tab = q('.movie-tabs [aria-pressed=true]').dataset.tab;
+  const lang = q('#lang').value,
+    genre = q('#genre').value,
+    sort = q('#sort').value;
   const matches = C.films.filter(
     (f) =>
+      (tab === 'all' || (tab === 'now' ? showsFor(f).length : comingSoon(f))) &&
       f.title.toLowerCase().includes(term) &&
       (!lang || part(f, 1) === lang) &&
-      (!genre || part(f, 2) === genre),
+      (!genre || genresOf(f).includes(genre)),
   );
-  if (q('#sort').value) matches.sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === 'az') matches.sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === 'next')
+    matches.sort((a, b) => {
+      const start = (f) => {
+        const s = showsFor(f)[0];
+        return s ? s.date + calendarTime(s.time) : 'z';
+      };
+      return start(a).localeCompare(start(b));
+    });
+  const applied = q('.filter-chips');
+  applied.replaceChildren();
+  for (const el of [q('#lang'), q('#genre'), q('#sort')]) {
+    if (!el.value) continue;
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', 'Remove ' + el.selectedOptions[0].text);
+    b.innerHTML = esc(el.selectedOptions[0].text) + icon('close');
+    b.onclick = () => {
+      el.selectedIndex = 0;
+      filter();
+      q('#filter-open').focus();
+    };
+    applied.append(b);
+  }
+  q('#filter-open span').textContent = applied.children.length
+    ? 'Filters (' + applied.children.length + ')'
+    : 'Filters';
+  const count = matches.length + ' film' + (matches.length === 1 ? '' : 's');
+  q('#count').textContent = count;
+  q('#apply-filters').textContent = 'Show ' + count;
   renderCards(q('#grid'), matches);
-  q('#count').textContent = matches.length + ' film' + (matches.length === 1 ? '' : 's');
+  if (!matches.length) {
+    q('#grid').innerHTML =
+      '<section class="empty glass"><h2>No matching films</h2><p>Try a different search or see the full catalogue.</p><button>Show all movies</button></section>';
+    q('#grid button').onclick = () => movies(true);
+  }
+  try {
+    sessionStorage.setItem('cinema-movie-filters', JSON.stringify({ lang, genre, sort, tab }));
+  } catch {}
 }
-raw.movies = () => {
+raw.movies = (clear = false) => {
   nav('movies');
-  genre = '';
-  app.innerHTML = `<div class="head"><h1>Movies</h1><button class="link" id="coming">Coming soon ${icon('arrow')}</button></div>
- <section class="browse glass"><label>Search<input id="find" type="search" placeholder="Film title" oninput="filter()"></label>
- <label>Language<select id="lang" onchange="filter()"><option value="">All languages</option>${languages()
-   .map((l) => `<option>${esc(l)}</option>`)
-   .join('')}</select></label>
- <label>Sort<select id="sort" onchange="filter()"><option value="">Featured</option><option value="az">Title A to Z</option></select></label>
- <button class="link" onclick="movies()">Clear filters</button></section>
- <div class="head"><div class="pills genres">${[...new Set(C.films.map((f) => part(f, 2)).filter(Boolean))].map((g) => `<button aria-pressed="false">${esc(g)}</button>`).join('')}</div><p id="count" role="status"></p></div><div class="cards" id="grid"></div>`;
-  q('#coming').hidden = !C.films.some(
-    (f) => /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() && !showsFor(f).length,
-  );
-  q('#coming').onclick = () => {
-    home();
-    q('.upcoming')?.scrollIntoView({ block: 'center' });
+  let saved = {};
+  try {
+    if (!clear) saved = JSON.parse(sessionStorage.getItem('cinema-movie-filters')) || {};
+  } catch {}
+  const tabs = [
+    ['all', 'All movies'],
+    ['now', 'Now showing'],
+    ['soon', 'Coming soon'],
+  ];
+  const options = (values) => values.map((value) => `<option>${esc(value)}</option>`).join('');
+  app.innerHTML = `<section class="movie-browser">
+    <div class="programme-title"><h1>Movies</h1><small id="count" role="status"></small></div>
+    <div class="movie-tools"><label>${icon('search')}<input id="find" aria-label="Search movies" type="search" placeholder="Search movies"></label>
+    <button id="filter-open" aria-haspopup="dialog">${icon('settings')}<span>Filters</span></button></div>
+    <div class="movie-tabs" role="group" aria-label="Movie status">${tabs.map(([key, name]) => `<button data-tab="${key}" aria-pressed="false">${name}</button>`).join('')}</div>
+    <div class="filter-chips"></div>
+    <dialog class="filter-sheet" aria-labelledby="filter-title">
+      <div class="pick-heading"><h2 id="filter-title">Filter movies</h2><button class="circle" aria-label="Close filters">${icon('close')}</button></div>
+      <label>Language<select id="lang"><option value="">All languages</option>${options(languages().sort())}</select></label>
+      <label>Genre<select id="genre"><option value="">All genres</option>${options([...new Set(C.films.flatMap(genresOf))].sort())}</select></label>
+      <label>Sort<select id="sort"><option value="">Featured</option><option value="az">Title A to Z</option><option value="next">Next screening</option></select></label>
+      <div class="filter-actions"><button class="link">Reset</button><button class="play" id="apply-filters"></button></div>
+    </dialog>
+    <div class="cards" id="grid"></div></section>`;
+  const sheet = q('.filter-sheet'),
+    buttons = [...app.querySelectorAll('.movie-tabs button')];
+  const activate = (tab) => {
+    for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    filter();
   };
-  const buttons = app.querySelectorAll('.genres button');
-  buttons.forEach(
-    (b) =>
-      (b.onclick = () => {
-        genre = genre === b.textContent ? '' : b.textContent;
-        buttons.forEach((x) => {
-          x.classList.toggle('on', x.textContent === genre);
-          x.setAttribute('aria-pressed', x.textContent === genre);
-        });
-        filter();
-      }),
-  );
-  filter();
+  for (const el of sheet.querySelectorAll('select')) {
+    if ([...el.options].some((o) => o.value === saved[el.id])) el.value = saved[el.id];
+    el.onchange = filter;
+  }
+  q('#filter-open').onclick = () => sheet.showModal();
+  q('#apply-filters').onclick = q('.filter-sheet .circle').onclick = () => sheet.close();
+  q('.filter-sheet .link').onclick = () => {
+    for (const el of sheet.querySelectorAll('select')) el.selectedIndex = 0;
+    filter();
+  };
+  q('#find').oninput = filter;
+  for (const b of buttons) b.onclick = () => activate(b.dataset.tab);
+  activate(tabs.some(([key]) => key === saved.tab) ? saved.tab : 'all');
   scrollTo(0, 0);
 };
 raw.film = (id) => {
@@ -265,17 +329,36 @@ raw.film = (id) => {
   app.innerHTML = `<section class="detail">${artwork(f, {}, true)}<img ${imageAttrs(f)}><div><a href="/movies">${icon('left')} Movies</a><h1>${esc(f.title)}</h1>${metadata(f)}<p>${esc(f.about)}</p>
  ${f.director ? '<p>Directed by ' + esc(f.director) + '</p>' : ''}${f.certificate ? '<p>Age rating · ' + esc(f.certificate) + '</p>' : ''}
  ${f.released ? `<p>In cinemas · ${esc(f.released)}</p>` : ''}
- <div class="row">${f.score ? `<span class="score">${esc(String(f.score))}%</span>` : ''}${saveButton(f)}${trailerButton(f)}</div></div></section>
- <h2>Showtimes</h2><div class="pills dates"></div><div class="row times"></div>
+ <div class="row">${f.score ? `<span class="score">${esc(String(f.score))}%</span>` : ''}${saveButton(f)}${trailerButton(f)}<button id="share-film">${icon('export')}Share</button></div></div></section>
+ ${shows.length ? '<button class="jump-times play">Choose showtime ' + icon('calendar') + '</button>' : ''}<h2 id="film-shows" tabindex="-1">Showtimes</h2><div class="pills dates"></div><div class="screening-grid times"></div>
  ${cast.length ? `<h2>Top cast</h2><div class="row">${cast.map((n) => `<span class="person">${esc(n)}</span>`).join('')}</div>` : ''}
  ${C.films.length > 1 ? '<h2>More movies</h2><div class="cards"></div>' : ''}`;
+  q('#share-film').onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: f.title, url: location.href });
+      else {
+        await navigator.clipboard.writeText(location.href);
+        notify('Movie link copied');
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') notify('Copy the movie link from the address bar.');
+    }
+  };
   if (q('.cards'))
     renderCards(
       q('.cards'),
-      C.films.filter((x) => x.id !== id),
+      C.films
+        .filter((x) => x.id !== id)
+        .sort(
+          (a, b) =>
+            Number(genresOf(b).some((g) => genresOf(f).includes(g))) -
+            Number(genresOf(a).some((g) => genresOf(f).includes(g))),
+        )
+        .slice(0, 5),
     );
   const times = q('.times'),
     dates = q('.dates');
+  const observe = observeScreenings(times);
   if (!shows.length) {
     dates.hidden = true;
     times.innerHTML = '<p>No upcoming screenings. Save the film to check back later.</p>';
@@ -291,38 +374,35 @@ raw.film = (id) => {
       }
       times.replaceChildren();
       for (const s of shows.filter((s) => s.date === day)) {
-        const b = document.createElement('button');
-        b.dataset.left = s.id;
-        const rates = ratesFor(s.id);
-        const fares = C.seats(s.hall)
-          .filter(({ type }) => type !== 'X')
-          .flatMap(({ type }) => Object.values(rates[type === 'W' ? 'S' : type] || {}));
-        const price = fares.length ? 'From LKR ' + Math.min(...fares).toLocaleString() : '';
-        b.innerHTML = `<strong>${esc(s.time)} · ${esc(C.hallNames[s.hall] || 'Cinema')}</strong><small>${esc(s.version)}</small><small>${price}</small>`;
-        b.onclick = () => pick(f.id, s.id);
-        times.append(b);
-        api('/api/taken?show=' + encodeURIComponent(s.id)).then((r) => {
-          if (!b.isConnected || r.error) return;
-          const left = C.seats(s.hall).length - r.taken.length;
-          b.disabled = left <= 0 || r.open === false;
-          if (r.open === false) {
-            b.textContent = 'Sales closed';
-            return;
-          }
-          if (r.deadline && left > 0) watchSales(b, r.deadline);
-          b.querySelector('small').textContent = left > 0 ? left + ' seats · ' + price : 'Sold out';
-        });
+        times.append(screeningButton(f, s));
       }
+      observe();
     };
   }
   dates.firstChild?.click();
+  const jump = q('.jump-times');
+  if (jump) {
+    const heading = q('#film-shows');
+    jump.onclick = () => {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!heading.isConnected) return observer.disconnect();
+        jump.hidden = entry.isIntersecting || entry.boundingClientRect.top < 0;
+      },
+      { rootMargin: '-75px 0px -95px' },
+    );
+    observer.observe(times);
+  }
   scrollTo(0, 0);
 };
 
-function bookingPicker(area, films, full = false) {
+function bookingPicker(area, films) {
   area.classList.add('picker');
   area.innerHTML = `<button class="open-picker">${icon('ticket')} Quick booking ${icon('right')}</button>
- <div class="choose-wrap"><div class="pick-heading"><strong>${full ? 'Showtimes' : 'Quick booking'}</strong><button class="close-picker">Close</button></div>
+ <div class="choose-wrap"><div class="pick-heading"><strong>Quick booking</strong><div class="booking-mode" role="group" aria-label="Book by"><button aria-pressed="true">By movie</button><button aria-pressed="false">By date</button></div><button class="close-picker">Close</button></div>
  <div class="pick-top"><label>Movie<select id="qfilm">${films.map((f, i) => `<option value="${i}">${esc(f.title)}</option>`).join('')}</select></label>
  <div class="pick-days" aria-label="Screening dates"></div></div>
  <div class="pick-times"></div><div class="pick-total"><span aria-live="polite"></span><button class="play" disabled>Find seats ${icon('arrow')}</button></div></div>`;
@@ -342,11 +422,18 @@ function bookingPicker(area, films, full = false) {
   open.onclick = () => {
     sheet.append(wrap);
     sheet.showModal();
+    mobile.addEventListener('change', closeOnResize);
     refresh();
   };
   find('.close-picker').onclick = () => sheet.close();
-  sheet.onclose = () => area.prepend(wrap);
-  if (full) area.classList.add('full-picker');
+  const closeOnResize = () => sheet.close();
+  sheet.addEventListener('close', () => {
+    mobile.removeEventListener('change', closeOnResize);
+    area.prepend(wrap);
+  });
+
+  const modes = [...area.querySelectorAll('.booking-mode button')];
+  let byDate = false;
   let date = '',
     selected = '',
     version = 0,
@@ -355,7 +442,26 @@ function bookingPicker(area, films, full = false) {
     0,
     films.findIndex((f) => f.id === featuredFilms()[0]?.id),
   );
-  const film = () => films[movie.selectedIndex];
+  const film = () => (movie.selectedIndex < 0 ? null : films[Number(movie.value)]);
+  function syncMovies() {
+    for (const item of movie.options) {
+      const allowed = !byDate || showsFor(films[Number(item.value)]).some((s) => s.date === date);
+      item.hidden = item.disabled = !allowed;
+    }
+    if (!movie.selectedOptions[0] || movie.selectedOptions[0].disabled)
+      movie.selectedIndex = [...movie.options].findIndex((o) => !o.disabled);
+  }
+  modes.forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        byDate = !!i;
+        for (const m of modes) m.setAttribute('aria-pressed', m === button);
+        if (byDate) days.parentNode.prepend(days);
+        else days.parentNode.append(days);
+        date = '';
+        dates();
+      }),
+  );
   function paint() {
     const rows = [...times.children],
       active = rows.find((x) => x.dataset.id === selected && !x.disabled);
@@ -369,7 +475,8 @@ function bookingPicker(area, films, full = false) {
   }
   function drawTimes() {
     version++;
-    const shows = showsFor(film()).filter((s) => s.date === date);
+    syncMovies();
+    const shows = film() ? showsFor(film()).filter((s) => s.date === date) : [];
     times.innerHTML = shows
       .map(
         (s) =>
@@ -389,12 +496,16 @@ function bookingPicker(area, films, full = false) {
     refresh();
   }
   function dates() {
-    const list = [...new Set(showsFor(film()).map((s) => s.date))];
+    const list = [
+      ...new Set(
+        (byDate ? films : [film() || films[0]]).flatMap((f) => showsFor(f).map((s) => s.date)),
+      ),
+    ].sort();
     if (!list.includes(date)) date = list[0];
     days.replaceChildren(
       ...list.map((d) => {
         const btn = document.createElement('button');
-        btn.textContent = d === hallDay(C.today(), 1) ? 'Tomorrow' : dateLabel(d);
+        btn.textContent = dayName(d);
         btn.setAttribute('aria-pressed', d === date);
         btn.onclick = () => {
           date = d;
@@ -422,40 +533,11 @@ function bookingPicker(area, films, full = false) {
         const s = btn.show,
           r = await api('/api/taken?show=' + encodeURIComponent(s.id));
         if (token !== version || !area.isConnected) return;
-        const seats = C.seats(s.hall).filter((t) => !['X', 'E', '.'].includes(t.type));
-        const occupied = new Set([...(r.taken || []), ...(r.held || []), ...(r.blocked || [])]);
-        const free = seats.filter((t) => !occupied.has(t.id));
-        const closed = r.open === false || Date.parse(r.deadline || s.deadline) <= Date.now();
-        const low = free.length <= Math.max(3, seats.length * 0.1);
-        const label = r.error
-          ? 'Unavailable'
-          : closed
-            ? 'Sales closed'
-            : !free.length
-              ? 'Sold out'
-              : low
-                ? 'Almost full'
-                : free.length <= seats.length * 0.3
-                  ? 'Filling fast'
-                  : 'Available';
-        btn.disabled = !!r.error || closed || !free.length;
-        btn.lastElementChild.textContent =
-          label + (btn.disabled ? '' : ' · ' + free.length + ' left');
-        btn.dataset.level = btn.disabled
-          ? 'off'
-          : low
-            ? 'low'
-            : label === 'Available'
-              ? 'open'
-              : 'busy';
-        const prices = free
-          .map((t) =>
-            Number((s.fares || C.rates[s.hall] || C.prices)[t.type === 'W' ? 'S' : t.type]?.adult),
-          )
-          .filter(Number.isFinite);
-        btn.dataset.price = prices.length
-          ? 'Adults from ' + money(Math.min(...prices))
-          : 'Choose tickets';
+        const state = screeningState(s, r);
+        btn.disabled = state.disabled;
+        btn.lastElementChild.textContent = state.label;
+        btn.dataset.level = state.level;
+        btn.dataset.price = state.price;
       }),
     );
     if (token !== version) return;
@@ -471,12 +553,12 @@ function bookingPicker(area, films, full = false) {
     paint();
   }
   movie.onchange = () => {
-    date = '';
+    if (!byDate) date = '';
     dates();
   };
   submit.onclick = () => {
     if (!submit.disabled && selected) {
-      if (!showsFor(film()).some((s) => s.id === selected)) {
+      if (!film() || !showsFor(film()).some((s) => s.id === selected)) {
         dates();
         notify('Sales have closed. Choose another time.');
         return;
@@ -488,17 +570,8 @@ function bookingPicker(area, films, full = false) {
   dates();
   const timer = setInterval(() => {
     if (!area.isConnected) return clearInterval(timer);
-    if (!document.hidden && (full || !mobile.matches || sheet.open)) refresh();
+    if (!document.hidden && (!mobile.matches || sheet.open)) refresh();
   }, 15000);
-}
-function showtimePage() {
-  nav('calendar');
-  app.innerHTML =
-    '<h1>Showtimes</h1><section class="quick glass"></section><h2>Next screenings</h2>';
-  const scheduled = C.films.filter((f) => showsFor(f).length);
-  if (scheduled.length) bookingPicker(q('.quick'), scheduled, true);
-  else quickBook();
-  nextShows(app);
 }
 function nextShows(parent) {
   const section = document.createElement('div');
@@ -512,13 +585,9 @@ function nextShows(parent) {
     section.append(btn);
     if (section.children.length === 6) break;
   }
-  if (!section.childElementCount && parent === app) parent.lastElementChild.remove();
   if (section.childElementCount) {
-    if (parent === app) parent.append(section);
-    else {
-      const title = document.createElement('h2');
-      title.textContent = 'Next screenings';
-      parent.after(title, section);
-    }
+    const title = document.createElement('h2');
+    title.textContent = 'Next screenings';
+    parent.after(title, section);
   }
 }

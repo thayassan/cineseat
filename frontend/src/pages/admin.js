@@ -126,6 +126,70 @@ function onSubmit(root, selector, action) {
       }
     };
 }
+const staffGroups = [
+  ['Operations', ['', 'sales', 'bookings', 'check-in']],
+  ['Cinema', ['films', 'shows', 'halls', 'pricing', 'banners']],
+  ['Insights', ['customers', 'reports']],
+  ['Administration', ['staff', 'branding', 'settings', 'security', 'audit-logs', 'data-export']],
+];
+function staffSidebar(links, page) {
+  const link = (url) =>
+    `<a href="${url}" ${url === page ? 'aria-current="page"' : ''} aria-label="${staffLabel(url)}" title="${staffLabel(url)}">${icon(sectionIcon[url.slice(7)])}<span>${staffLabel(url)}</span></a>`;
+  const rows = staffGroups
+    .map(([name, sections]) => {
+      const urls = sections
+        .map((id) => (id ? '/admin/' + id : '/admin'))
+        .filter((url) => links.includes(url));
+      return urls.length
+        ? `<div class="desk-group-title">${name}</div>${urls.map(link).join('')}`
+        : '';
+    })
+    .join('');
+  return rows + (deferred.includes(page) ? link(page) : '');
+}
+function staffBar(role) {
+  return `<div class="staff-bar">
+    <a href="/admin" class="staff-brand">${icon('ticket')}<strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong></a>
+    <button id="staff-find" aria-label="Find a staff page" aria-haspopup="dialog">${icon('search')}<span>Find a page</span></button>
+    <a class="staff-public" href="/" target="_blank" rel="noopener">View site ${icon('arrow')}</a>
+    <span class="staff-role">${icon('account')}${esc(role)}</span>
+    <dialog class="staff-search" aria-labelledby="staff-search-title">
+      <div class="pick-heading"><h2 id="staff-search-title">Find a page</h2><button class="circle" aria-label="Close search">${icon('close')}</button></div>
+      <input type="search" aria-label="Search staff pages" placeholder="Search staff pages" autofocus>
+      <div class="staff-matches"></div>
+    </dialog>
+  </div>`;
+}
+function connectStaffSearch(links) {
+  const dialog = q('.staff-search'),
+    input = dialog.querySelector('input'),
+    results = dialog.lastElementChild;
+  input.oninput = () => {
+    const term = input.value.trim().toLowerCase();
+    results.innerHTML =
+      links
+        .filter((url) => !deferred.includes(url) && staffLabel(url).toLowerCase().includes(term))
+        .map(
+          (url) =>
+            `<a href="${url}">${icon(sectionIcon[url.slice(7)])}${staffLabel(url)}${icon('right')}</a>`,
+        )
+        .join('') || '<p>No matching pages</p>';
+  };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') results.querySelector('a')?.click();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      results.querySelector('a')?.focus();
+    }
+  };
+  dialog.querySelector('button').onclick = () => dialog.close();
+  q('#staff-find').onclick = () => {
+    input.value = '';
+    input.oninput();
+    dialog.showModal();
+  };
+}
+
 function adminDenied() {
   app.innerHTML = `<section class="admin-shell"><div class="admin-card"><h1>Access denied</h1><p>Your role cannot use this page.</p><a href="/account">Account</a> · <a href="/admin">Dashboard</a></div></section>`;
 }
@@ -150,23 +214,29 @@ async function admin() {
   const page = routePath(),
     links = ADMIN_PERMISSIONS[access.role] || [];
   if (!links.includes(page)) return adminDenied();
-  app.innerHTML = `<section class="admin-shell desk"><aside>
- <div class="desk-tools"><p class="eyebrow">${esc(access.role)}</p><button class="circle" id="toggle-desk" aria-label="Toggle sidebar" aria-expanded="true">${icon('menu')}</button></div>
- <div class="desk-links">${links.map((url) => `<a href="${url}" ${url === page ? 'aria-current="page"' : ''} aria-label="${staffLabel(url)}" title="${staffLabel(url)}">${icon(sectionIcon[url.slice(7)])}<span>${staffLabel(url)}${deferred.includes(url) ? '<small>Coming soon</small>' : ''}</span></a>`).join('')}</div>
+  app.innerHTML = `${staffBar(access.role)}<section class="admin-shell desk"><aside>
+ <div class="desk-tools"><p class="eyebrow">${esc(access.role)}</p><button class="circle" id="toggle-desk" aria-label="Toggle sidebar" aria-controls="staff-pages" aria-expanded="true">${icon('menu')}</button></div>
+ <div class="desk-links" id="staff-pages">${staffSidebar(links, page)}</div>
  <button id="staff-exit">Sign out</button></aside>
  <section class="admin-card"><div class="desk-heading"><h1>${staffLabel(page)}</h1><button id="reload-desk">${icon('refresh')}Refresh</button></div>
  <div id="admin-content"></div></section></section>`;
+  connectStaffSearch(links);
   q('#toggle-desk').onclick = () => {
     const compact = q('.desk').classList.toggle('compact');
     q('#toggle-desk').setAttribute('aria-expanded', String(!compact));
   };
+  if (innerWidth <= 840 && access.role !== 'counter') q('#toggle-desk').click();
   q('#staff-exit').onclick = async () => {
     const result = await api('/api/account/logout', {});
     if (!result.error || result.status === 401) location.replace('/admin/login');
     else alert(result.error);
   };
   q('#reload-desk').onclick = () => loadDesk(access);
-  q('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const active = q('.desk-links [aria-current]'),
+    rail = q('.desk aside');
+  if (innerWidth > 840 && active && rail.scrollHeight > rail.clientHeight)
+    rail.scrollTop = active.offsetTop - rail.clientHeight / 2;
+
   activityCheck = Date.now();
   resetStaffIdle();
   await loadDesk(access);

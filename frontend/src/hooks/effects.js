@@ -70,8 +70,8 @@ function rotateFeatures(el, films) {
     if (!photos[next].firstChild) photos[next].innerHTML = artwork(films[next], films[next].banner);
     const label = el.querySelector('.feature-copy'),
       actions = el.querySelector('.feature-actions');
-    const scheduled = showsFor(f).length > 0;
-    label.innerHTML = `<div class="eyebrow slash">${scheduled ? 'Now showing' : 'Featured film'}</div><h1 class="${f.title.length > 25 ? 'long' : ''}">${esc(f.title)}</h1>${metadata(f)}<p>${esc(f.about)}</p>`;
+    const scheduled = showsFor(f)[0];
+    label.innerHTML = `<div class="eyebrow slash">${scheduled ? 'Now showing' : 'Featured film'}</div><h1 class="${f.title.length > 25 ? 'long' : ''}">${esc(f.title)}</h1>${metadata(f)}<p>${esc(f.about)}</p>${scheduled ? `<div class="feature-next">${icon('calendar')}Next · ${showLabel(scheduled)}${scheduled.format ? ' · ' + esc(scheduled.format) : ''}</div>` : ''}`;
     actions.innerHTML = `<button class="play" data-film="${esc(f.id)}">${icon('ticket')}${scheduled ? 'Book tickets' : 'View details'}</button>${trailerButton(f)}${saveButton(f, true)}`;
     el.querySelector('.number').textContent = String(index + 1).padStart(2, '0');
     if (manual) el.querySelector('.announcement').textContent = f.title;

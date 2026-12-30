@@ -199,6 +199,7 @@ test('sign-in forms, Google checkout return, resets, MFA, owner step-up, and cou
   assert.equal(await page.locator('.desk').count(), 0);
   await input('code', otp());
   await button('Verify').click();
+  await button('Toggle sidebar').click();
   await page.getByRole('link', { name: 'Films' }).waitFor();
   await button('Sign out').click();
   await page.setViewportSize({ width: 1280, height: 840 });
@@ -208,7 +209,7 @@ test('sign-in forms, Google checkout return, resets, MFA, owner step-up, and cou
   await page.getByRole('link', { name: 'Security' }).click();
   page.on('dialog', (d) => d.accept());
   await button('Suspend access').click();
-  await page.locator('dialog input').fill(otp());
+  await page.locator('dialog.auth-card[open] input').fill(otp());
   await button('Verify').click();
   await page.getByText('Changes saved.').waitFor();
   assert.equal(sensitive, 2);

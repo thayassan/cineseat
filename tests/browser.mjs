@@ -249,7 +249,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.getByText('Access denied').waitFor();
   await visit('/admin');
   await check();
-  await page.getByRole('link', { name: 'Sales' }).click();
+  await button('Find a staff page').click();
+  await page.locator('.staff-search input').fill('sales');
+  assert.equal(await page.locator('.staff-matches a').count(), 1);
+  await page.locator('.staff-search input').press('Enter');
   await page.waitForSelector('#sell');
   await page.reload();
   await page.locator('[data-seat=A1]').click();
@@ -576,6 +579,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.getByText('Test payments · Latest 50').click();
   await page.getByText('No test payments yet.').waitFor();
   await button('Run report').click();
+  await page.getByRole('heading', { name: 'Online bookings · includes tests' }).waitFor();
   await page
     .getByText(/· card/)
     .first()
@@ -686,10 +690,53 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await button('Showtimes').click();
-  await page.locator('.full-picker .pick-times button:enabled').first().waitFor();
+  const programmeSlot = page.locator('.programme-list .screening:enabled').first();
+  await programmeSlot.waitFor();
+  assert.match(await programmeSlot.innerText(), /Adult from LKR .*Child from LKR/);
+  assert.equal(await page.getByRole('heading', { name: 'Showtimes' }).count(), 1);
+  const preview = async (name) => {
+    await check();
+    if (process.env.STAFF_PREVIEW) {
+      await page.waitForTimeout(450);
+      await page.screenshot({
+        path: process.env.STAFF_PREVIEW + '/' + name + '-' + page.viewportSize().width + '.png',
+      });
+    }
+  };
+  for (const width of [320, 768, 1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await preview('showtimes');
+  }
+  const period = page.locator('.programme-filters select[aria-label=Time]');
+  await period.selectOption({ label: 'Evening' });
+  assert.ok((await page.locator('.programme-film').count()) > 0);
+  assert.equal(
+    await page.locator('.programme-film').filter({ hasText: 'The Last Ferry' }).count(),
+    0,
+  );
+  await button('Clear filters').click();
+  await programmeSlot.waitFor();
   await check();
   await button('Home').first().click();
+  await page.locator('.spotlight h1').waitFor();
+  await preview('homepage');
   await button('Quick booking').click();
+  await button('By date').click();
+  await page.locator('.quick-sheet .pick-days button').last().click();
+  await page.locator('.quick-sheet .pick-times button:enabled').first().waitFor();
+  assert.ok(
+    await page.evaluate(() => {
+      const day = document.querySelector('.quick-sheet .pick-days [aria-pressed=true]').textContent;
+      const filmList = C.films.filter((f) => showsFor(f).length);
+      return [...document.querySelector('#qfilm').options].every(
+        (option) =>
+          option.hidden ===
+          !showsFor(filmList[Number(option.value)]).some((show) => dayName(show.date) === day),
+      );
+    }),
+  );
+  assert.equal(await page.locator('.quick-sheet .pick-days:first-child').count(), 1);
+  await button('By movie').click();
   await page.locator('#qfilm').click();
   await page.locator('.choices button').first().click();
   await check();
@@ -700,10 +747,46 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.goBack();
   await headline.waitFor();
   await page.getByRole('button', { name: 'Movies', exact: true }).first().click();
+  await preview('movies');
+  for (const width of [320, 768, 1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await preview('movies');
+  }
+  await button('Now showing').click();
+  await button('Filters').click();
+  await page.locator('#sort').selectOption('az');
+  await preview('filters');
+  await page.locator('#apply-filters').click();
+  await page.reload();
+  assert.equal(await button('Now showing').getAttribute('aria-pressed'), 'true');
+  await button('Remove Title A to Z').click();
+  await page.locator('#find').fill('no such title in this cinema');
+  await button('Show all movies').click();
   await page.locator('.card2').filter({ hasText: 'The Last Ferry' }).first().click();
-  await page.locator('[data-left]').first().waitFor();
+  await page.locator('[data-left]:enabled').first().waitFor();
+  await preview('film');
   await page.reload();
   await page.locator('[data-left]').first().click();
+  await page.locator('.map').waitFor();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await preview('seats');
+  }
+  await button('Zoom in').click();
+  assert.equal(
+    await page
+      .locator('.map button')
+      .first()
+      .evaluate((el) => el.offsetWidth),
+    44,
+  );
+  await button('Reset view').click();
+  await page.locator('[data-seat=B1]').click();
+  await button('Undo last seat').click();
+  assert.equal(await page.locator('[data-seat=B1]').getAttribute('aria-pressed'), 'false');
+  await button('3D view').click();
+  await page.frameLocator('#hall3d').locator('canvas').first().waitFor();
+  await button('2D view').click();
   await page.locator('[data-seat=B1]').click();
   await page.locator('[data-seat=B2]').click();
   await button('Continue').click();
@@ -875,9 +958,16 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       const links = await page
         .locator('.desk-links a')
         .evaluateAll((links) => links.map((a) => a.pathname));
-      assert.deepEqual(links.sort(), allowed.map((path) => '/admin' + path).sort());
+      const visible = allowed.filter(
+        (x) =>
+          !['/billing', '/subscription', '/integrations', '/delete-organization'].includes(x) ||
+          x === path,
+      );
+      assert.deepEqual(links.sort(), visible.map((path) => '/admin' + path).sort());
       await check();
       await page.reload();
+      await page.locator('#toggle-desk').waitFor();
+      if (await page.locator('.desk.compact').count()) await button('Toggle sidebar').click();
       await page.locator('[aria-current="page"]').waitFor();
       assert.equal(
         await page.locator('[aria-current="page"]').getAttribute('href'),
@@ -886,7 +976,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       await page.getByRole('link', { name: path ? 'Dashboard' : 'Bookings', exact: true }).click();
       await page.waitForURL('**/admin' + (path ? '' : '/bookings'));
       await page.goBack();
-      await page.locator('[aria-current="page"]').waitFor();
+      await page.locator('[aria-current="page"]').waitFor({ state: 'attached' });
       assert.equal(new URL(page.url()).pathname, '/admin' + path);
       await check();
     }

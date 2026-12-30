@@ -1201,17 +1201,15 @@ ${bookings
         const frame = document.createElement('iframe');
         frame.title = '3D screening preview';
         model.append(frame);
-        frame.srcdoc = SEAT3D.replace('__CFG__', () =>
-          JSON.stringify({
-            preview: true,
-            prices: s.fares || h.prices,
-            title: s.film,
-            cols: h.rows[0].length,
-            seats: hallSeats(h),
-            selected: [],
-            taken: JSON.parse(live.dataset.signature).taken,
-          }).replace(/</g, '\\u003c'),
-        );
+        renderHallFrame(frame, {
+          preview: true,
+          prices: s.fares || h.prices,
+          title: s.film,
+          cols: h.rows[0].length,
+          seats: hallSeats(h),
+          selected: [],
+          taken: JSON.parse(live.dataset.signature).taken,
+        });
       }
       if (a === 'wait') {
         impact.innerHTML = `<form>${field('contact', 'Customer email or phone (with consent)', '', 'required minlength="3" maxlength="120"')}${submitButton('Add to waitlist')}</form>`;

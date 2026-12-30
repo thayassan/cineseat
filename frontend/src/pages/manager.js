@@ -77,7 +77,7 @@ staffPages['/admin/reports'] = (root, data) => {
       'Run report',
     ) +
     notice(
-      'By booking date in Colombo. Online totals include test bookings. Cancelled bookings are excluded.',
+      'By booking date in Colombo. Cancelled bookings are excluded. Online bookings include test transactions.',
     ) +
     '<div class="totals"></div><details class="glass"><summary>Test payments · Latest 50</summary><button type="button" class="sim-load">Refresh test payments</button><div class="sim-list" aria-live="polite"></div></details>';
   const load = root.querySelector('.sim-load');
@@ -98,9 +98,12 @@ staffPages['/admin/reports'] = (root, data) => {
     if (load.parentElement.open) load.click();
   };
   const target = root.querySelector('.totals');
-  function drawReport(rows) {
+  function reportGroup(rows, label) {
     const sum = (k) => rows.reduce((n, x) => n + Number(x[k]), 0);
-    target.innerHTML =
+    return (
+      '<h2>' +
+      label +
+      '</h2>' +
       metrics([
         ['Booking value', money(sum('total'))],
         ['Bookings', sum('bookings')],
@@ -112,7 +115,15 @@ staffPages['/admin/reports'] = (root, data) => {
         (r) =>
           `<strong>${esc(r.day)} · ${esc(r.channel)}</strong><p>${money(r.total)} · ${r.bookings} bookings · ${r.seats} seats</p>`,
         'No bookings for this period.',
-      );
+      )
+    );
+  }
+  function drawReport(rows) {
+    const counter = rows.filter((r) => ['cash', 'card'].includes(r.channel));
+    const online = rows.filter((r) => !['cash', 'card'].includes(r.channel));
+    target.innerHTML =
+      reportGroup(counter, 'Counter sales') +
+      reportGroup(online, 'Online bookings · includes tests');
   }
   drawReport(data.items);
   onSubmit(root, 'form', async (values) => {

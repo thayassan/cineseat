@@ -2,8 +2,15 @@ async function nextTicket(anchor) {
   const user = await accountSummary();
   if (!anchor.isConnected) return;
   if (user.preferences?.movies?.length) {
+    const displayed = new Set(
+      [...app.querySelectorAll('.tile [data-film]')].map((b) => b.dataset.film),
+    );
     const matches = C.films.filter(
-      (f) => showsFor(f).length && user.preferences.movies.includes(part(f, 1)) && !list.has(f.id),
+      (f) =>
+        showsFor(f).length &&
+        user.preferences.movies.includes(part(f, 1)) &&
+        !list.has(f.id) &&
+        !displayed.has(f.id),
     );
     if (matches.length && !q('#personal-picks')) {
       const row = document.createElement('section');

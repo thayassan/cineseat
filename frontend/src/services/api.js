@@ -27,6 +27,8 @@ async function loadCatalogue() {
           time: s.time_label,
           starts: s.starts_at,
           deadline: s.deadline,
+          audio: s.audio,
+          format: s.format,
           version: [s.audio, s.subtitles && s.subtitles + ' subtitles', s.format]
             .filter(Boolean)
             .join(' · '),
@@ -49,11 +51,12 @@ let catalogReady = loadCatalogue();
 catalogReady.catch(() => {}); // Staff pages work independently of the public catalogue.
 function applyBrand(o) {
   if (!o) return;
+  if (o.name === 'Default Cinema') o = { ...o, name: 'CineSeat' };
   C.cinema = o.name;
   document.querySelectorAll('[data-cinema]').forEach((el) => (el.textContent = o.name));
   if (o.primary_color) document.documentElement.style.setProperty('--accent', o.primary_color);
   if (o.secondary_color) document.documentElement.style.setProperty('--bg', o.secondary_color);
-  document.title = o.name + ' · CineSeat';
+  document.title = o.name === 'CineSeat' ? o.name : o.name + ' · CineSeat';
   const logo = document.querySelector('.logo span');
   if (logo) {
     logo.textContent = o.name === 'Default Cinema' ? 'CineSeat' : o.name;

@@ -67,7 +67,9 @@ module.exports = async (ctx) => {
         .eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
-        .select('id,film_id,hall_id,show_date,time_label,audio,subtitles,format,fares')
+        .select(
+          'id,film_id,hall_id,show_date,time_label,audio,subtitles,format,fares,paused,sale_open,sale_close',
+        )
         .eq('active', true)
         .eq('cancelled', false);
     if (org) {
@@ -82,7 +84,12 @@ module.exports = async (ctx) => {
       films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
       banners: banners.data || [],
       halls: hs || [],
-      shows: ss || [],
+      shows: (ss || []).filter(
+        (s) =>
+          !s.paused &&
+          (!s.sale_open || Date.parse(s.sale_open) <= Date.now()) &&
+          (!s.sale_close || Date.parse(s.sale_close) > Date.now()),
+      ),
       error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,
     });
   }

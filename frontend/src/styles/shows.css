@@ -1,0 +1,284 @@
+.sp {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sp small,
+.sp em {
+  display: block;
+  font-size: 13px;
+  color: #b8cae0;
+  font-style: normal;
+  line-height: 1.5;
+}
+.sp .sp-fields,
+.sp-Grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+.sp .sp-fields label {
+  margin: 0;
+  font-size: 14px;
+}
+.sp .sp-fields :is(select, input),
+.sp-tools :is(select, input) {
+  margin: 6px 0 0;
+  padding: 10px;
+  min-height: 44px;
+  width: 100%;
+  color-scheme: dark;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+  background: #081829;
+  color: #fff;
+}
+.sp .sp-tools :is(select, input) {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+.sp .sp-tools button,
+.sp .hs-actions button {
+  min-height: 42px;
+}
+.sp .sp-msg:empty {
+  display: none;
+}
+.sp-msg,
+.sp .sp-card b,
+.sp-lane > div > strong {
+  color: #64dfd2;
+}
+.sp .sp-board section {
+  padding: 0;
+  margin: 0 0 18px;
+}
+.sp .sp-board h3 {
+  margin: 6px 0 16px;
+  font-size: 19px;
+}
+.sp .sp-lane {
+  display: grid;
+  grid-template-columns: minmax(115px, 16%) 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid #ffffff1c;
+}
+.sp .sp-card,
+.sp .sp-slot {
+  width: 100%;
+  text-align: left;
+  min-height: 98px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: linear-gradient(120deg, #21476499, #112239cc);
+  border: 1px solid #93dbe138;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: white;
+}
+.sp .sp-card:hover,
+.sp .sp-card:focus-visible {
+  background: #234760;
+  border-color: #54d6cb;
+}
+.sp .sp-card img {
+  width: 48px;
+  aspect-ratio: 2/3;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.sp-card strong {
+  display: block;
+  margin: 5px 0;
+  font-size: 17px;
+}
+.sp .sp-card b {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+.sp .sp-card em {
+  display: inline-block;
+  background: #143f42;
+  color: #79efcd;
+  border-radius: 20px;
+  padding: 3px 10px;
+  margin-top: 7px;
+}
+.sp-card:is([data-state='Cancelled'], [data-state='Completed'], [data-state='Closed']) em {
+  background: #334257;
+  color: #e1ecff;
+}
+.sp-card:is([data-state='Paused'], [data-state='Nearly full']) em {
+  background: #473523;
+  color: #ffd789;
+}
+.sp-card[data-state='Sold out'] em {
+  background: #622f46;
+  color: #ffd3de;
+}
+.sp .sp-slot {
+  background: none;
+  border: 1px dashed #7092ab;
+  color: #7ceadd;
+  justify-content: center;
+  min-height: 60px;
+}
+.sp .sp-List {
+  display: grid;
+  gap: 8px;
+}
+.sp .sp-List .sp-card span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.sp .sp-body {
+  padding: clamp(14px, 3vw, 32px);
+}
+.sp .sp-body fieldset,
+.sp .sp-body details {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #59748b70;
+  border-radius: 16px;
+  background: #11263c77;
+}
+.sp .sp-body .hs-actions,
+.sp .sp-body .sp-fields {
+  margin: 12px 0;
+}
+.sp .sp-body p {
+  overflow-wrap: anywhere;
+}
+.sp .sp-body .hs-bottom {
+  padding: 14px 0;
+}
+.sp .sp-body .sp-times > div {
+  align-items: center;
+}
+.sp .sp-live {
+  margin-top: 20px;
+}
+.sp .sp-map {
+  overflow: auto;
+  max-height: 48dvh;
+  margin: 15px 0;
+  background: #061425;
+  padding: 14px;
+  border-radius: 16px;
+}
+.sp-map > div {
+  margin: auto;
+  display: grid;
+  gap: 4px;
+  grid-auto-columns: 42px;
+}
+.sp-map strong {
+  grid-column: 1/-1;
+  text-align: center;
+  border-top: 3px solid #55cabe;
+  letter-spacing: 0.35em;
+  color: #bcd6ef;
+  padding: 10px;
+  font-size: 11px;
+}
+.sp .sp-map .sp-seat {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 12px;
+  color: #92efdf;
+  border: 1px solid #41aaa2;
+  background: #123d43;
+  border-radius: 12px 12px 6px 6px;
+}
+.sp .sp-map [data-state='Booked'] {
+  background: #772e43;
+  color: white;
+  border-color: #fa8290;
+}
+.sp .sp-map [data-state='Checked in'] {
+  background: #634197;
+  color: white;
+  border-color: #c3aaff;
+}
+.sp .sp-map [data-state='Selected'] {
+  background: #4de1c9;
+  color: #06192a;
+}
+.sp .sp-map [data-state='Unavailable'] {
+  background: #374453;
+  color: #ddd;
+  border-color: #556677;
+}
+@container (max-width:660px) {
+  .sp .sp-lane {
+    grid-template-columns: 1fr;
+  }
+  .sp .sp-lane > div:first-child {
+    display: flex;
+    justify-content: space-between;
+  }
+  .sp .sp-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp .sp-fields :is(select, input) {
+    font-size: 16px;
+  }
+  .sp .sp-List .sp-card span {
+    display: block;
+  }
+  .sp .sp-body fieldset,
+  .sp .sp-body details {
+    padding: 10px;
+  }
+  .sp .sp-body .sp-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  }
+}
+@media print {
+  body:has(.sp)
+    :is(nav, aside, header, .sp-tools, .sp-fields, .hs-actions, .sp-slot, #reload-desk) {
+    display: none !important;
+  }
+  .sp .sp-board * {
+    color: black !important;
+    background: white !important;
+  }
+  .sp .sp-board button {
+    break-inside: avoid;
+    border: 1px solid #555;
+  }
+}
+.sp-model iframe {
+  width: 100%;
+  height: 50dvh;
+  border: 0;
+  border-radius: 16px;
+}
+.sp .sp-map > div {
+  --cell: 42px;
+  grid-template-columns: repeat(var(--columns), var(--cell));
+  width: max-content;
+}
+.sp .sp-fit:has(:checked) + .sp-map > div {
+  --cell: 26px;
+  gap: 2px;
+}
+.sp .sp-fit:has(:checked) + .sp-map .sp-seat {
+  width: 26px;
+  height: 28px;
+  font-size: 10px;
+}
+.sp .sp-map strong {
+  white-space: nowrap;
+  letter-spacing: 0.15em;
+}

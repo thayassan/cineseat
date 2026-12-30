@@ -407,12 +407,68 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     .first()
     .waitFor();
   await visit('/admin/shows');
+  await button('Tomorrow').click();
+  await button('＋ Schedule movies').click();
   await field('film').selectOption({ label: 'Test matinee' });
   await field('hall').selectOption({ label: 'Studio 2' });
   await field('time').fill('19:00');
+  if (process.env.SHOW_PREVIEW) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: '/tmp/sp-desktop.png' });
+  }
+  await button('Review schedule').click();
   await button('Schedule show').click();
   await page.getByText('Changes saved.').waitFor();
   await check();
+  const matinee = page.locator('.sp-card').filter({ hasText: 'Test matinee' });
+  await matinee.click();
+  await page.locator('.sp-seat').first().waitFor();
+  await button('Edit show').click();
+  await field('time').fill('18:30');
+  await button('Review schedule').click();
+  await button('Save changes').click();
+  await matinee.filter({ hasText: '18:30' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sourceId = await matinee.getAttribute('data-id');
+  const source = (await root.query('select film_id from shows where id=$1', [sourceId])).rows[0];
+  const purchased = (
+    await users[3].query('select create_booking($1,$2,1,0,$3,null) b', [
+      source.film_id,
+      sourceId,
+      ['A1'],
+    ])
+  ).rows[0].b;
+  await button('＋ Schedule movies').click();
+  await field('film').selectOption({ label: 'Test matinee' });
+  await field('hall').selectOption({ label: 'Large Hall' });
+  await field('time').fill('11:00');
+  await button('＋ Add another movie or hall').click();
+  await page.locator('dialog [name=hall]').nth(1).selectOption({ label: 'Small Hall' });
+  await button('Review schedule').click();
+  await button('Publish 2 shows').click();
+  await page.locator('.sp-card').filter({ hasText: '11:00' }).first().waitFor();
+  const original = page.locator('.sp-card[data-id="' + sourceId + '"]');
+  await original.click();
+  await page.locator('[data-seat="A1"][data-state="Booked"]').click();
+  await button('Transfer booking').click();
+  await page.locator('.sp-target .sp-fit input').check();
+  assert.ok(await button('Confirm transfer').isDisabled());
+  await page.locator('.sp-target [name=accepted]').check();
+  if (process.env.SHOW_PREVIEW) await page.screenshot({ path: '/tmp/sp-mobile.png' });
+  await button('Confirm transfer').click();
+  await page.locator('dialog').getByText(/11:00/).first().waitFor();
+  await page.locator('summary').filter({ hasText: purchased.code }).waitFor();
+  await button('Close').click();
+  await original.click();
+  await button('Pause sales').click();
+  await button('Resume sales').waitFor();
+  await check();
+  await button('Cancel show').click();
+  await field('reason').fill('Test cancellation');
+  await button('Confirm cancellation').click();
+  await matinee.filter({ hasText: 'Cancelled' }).waitFor();
+  await check();
+  await page.setViewportSize({ width: 1440, height: 864 });
   await visit('/admin/pricing');
   await field('Sadult').fill('1000');
   await button('Update prices').first().click();
@@ -473,8 +529,8 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await button('Download bookings').click();
   const file = await (await download).path();
   const rows = JSON.parse(readFileSync(file, 'utf8'));
-  assert.equal(rows.length, 1);
-  assert.ok(!('code' in rows[0]));
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => !('code' in row)));
   await check();
 
   user = -1;

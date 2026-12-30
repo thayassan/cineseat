@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.mjs';
 test('account settings are private and closure requests preserve tickets', async (t) => {
-  const { rpc, root, users, ids } = await fixture(t);
+  const { rpc, users, ids } = await fixture(t);
   const run = (i, op, args = {}) => rpc(users[i], 'account_options', op, args);
   const r = await run(3, 'read');
   assert.equal(r.sessions.length, 1);
@@ -14,7 +14,7 @@ test('account settings are private and closure requests preserve tickets', async
   assert.equal((await run(0, 'requests')).items.length, 1);
   await run(3, 'withdraw');
   assert.equal((await run(0, 'requests')).items.length, 0);
-  await root.query(
+  await users[3].query(
     'insert into profiles(id,preferences) values($1,$2) on conflict(id) do update set preferences=excluded.preferences',
     [ids[3], { reminders: true }],
   );

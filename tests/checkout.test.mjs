@@ -15,7 +15,7 @@ test('exclusive countdown, refresh, release, confirmation and separate counter c
     [show],
   );
   await root.query(
-    "update shows set starts_at=now()+interval '1 hour',ends_at=now()+interval '2 hours' where id=$1",
+    "update shows set show_date=((now()+interval '1 hour') at time zone 'Asia/Colombo')::date,starts_at=now()+interval '1 hour',ends_at=now()+interval '2 hours' where id=$1",
     [show],
   );
   const current = (await rpc(manager, 'manage_cinema', 'shows', {}, org)).items.find(
@@ -60,17 +60,17 @@ test('exclusive countdown, refresh, release, confirmation and separate counter c
   await assert.rejects(run(owner, 'confirm', { ...selection, hold: fresh.hold }), /expired/);
   await assert.rejects(hold(other), /available/);
   await root.query(
-    "update shows set starts_at=now()-interval '9 minutes',online_minutes=10,counter_minutes=15,sale_close=null where id=$1",
+    "update shows set show_date=((now()-interval '9 minutes') at time zone 'Asia/Colombo')::date,starts_at=now()-interval '9 minutes',online_minutes=10,counter_minutes=15,sale_close=null where id=$1",
     [show],
   );
   const last = await run(u, 'reserve', { ...selection, seats: ['A2'] });
   assert.ok(Date.parse(last.expires) - Date.parse(last.now) <= 60000);
-  await root.query("update shows set starts_at=now()-interval '11 minutes' where id=$1", [show]);
+  await root.query("update shows set show_date=((now()-interval '11 minutes') at time zone 'Asia/Colombo')::date,starts_at=now()-interval '11 minutes' where id=$1", [show]);
   await assert.rejects(
     run(u, 'confirm', { ...selection, seats: ['A2'], hold: last.hold }),
     /closed/,
   );
   await sell('A3');
-  await root.query("update shows set starts_at=now()-interval '16 minutes' where id=$1", [show]);
+  await root.query("update shows set show_date=((now()-interval '16 minutes') at time zone 'Asia/Colombo')::date,starts_at=now()-interval '16 minutes' where id=$1", [show]);
   await assert.rejects(sell('A4'), /closed/);
 });

@@ -43,7 +43,7 @@ staffPages['/admin/shows'] = (root, data, access, reload) => {
   const context = new URLSearchParams(location.search);
   const draftKey = 'cineseat:plan:' + access.organization_id + ':' + access.user_id;
   const options = rooms.map((h) => [h.id, h.name]);
-  root.innerHTML = `<div class="hs sp"><div class="hs-line"><div><b>Programme</b><small>Colombo time · updates every 15 seconds</small></div><div class="hs-actions">${btn('draft', 'Resume draft', localStorage.getItem(draftKey) ? '' : 'hidden')}${btn('new', '＋ Schedule movies', 'class="play"')}</div></div>
+  root.innerHTML = `<div class="hs sp"><div class="hs-line"><div><b>Programme</b><small>Colombo time · updates every 15 seconds</small></div><div class="hs-actions">${btn('rules', 'Booking rules')}${btn('draft', 'Resume draft', localStorage.getItem(draftKey) ? '' : 'hidden')}${btn('new', '＋ Schedule movies', 'class="play"')}</div></div>
 <div class="sp-stats"></div><div class="sp-fields">
 ${field('search', 'Search', '', 'type="search" placeholder="Film or hall"')}
 ${selectField('room', 'Hall', [['*', 'All halls'], ...options])}
@@ -229,6 +229,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     const a = b.dataset.do,
       lane = b.closest('.sp-lane');
     if (b.dataset.id) return manage(items.find((x) => x.id === b.dataset.id));
+    if (a === 'rules') return bookingRules();
     if (a === 'new' || a === 'slot')
       planner([{ hall: lane?.dataset.room || val('room'), date: lane?.dataset.date || day() }]);
     if (a === 'prev' || a === 'next') {

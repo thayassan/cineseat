@@ -31,7 +31,14 @@ test('manager scheduling, prices, customers, reports, cancellation and scoped hi
   const hall = (await run('hall', { action: 'save', name: 'Test Hall', rows: ['WW.S', 'PP.P'] }))
     .id;
   const { today } = await run('shows');
-  const form = { action: 'save', film, hall, date: today, time: '15:00', duration: 100 };
+  const form = {
+    action: 'save',
+    film,
+    hall,
+    date: new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10),
+    time: '15:00',
+    duration: 100,
+  };
   const show = (await run('show', form)).id;
   await assert.rejects(run('show', { ...form, time: '15:30' }), /overlapping/);
   await assert.rejects(run('film', { action: 'archive', id: film }), /scheduled/);

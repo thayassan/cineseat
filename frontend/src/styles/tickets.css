@@ -1,0 +1,157 @@
+.static-page:has(.pass-wrap) {
+  max-width: 1060px;
+  margin: auto;
+}
+.pass-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+.pass-sheet,
+.pass-tools,
+.pass-list article,
+.pass-dialog {
+  padding: clamp(16px, 3vw, 30px);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #22384fee, #0b192ded);
+  border: 1px solid #cbeaff33;
+  box-shadow: 0 20px 50px #0003;
+  color: #f3fafa;
+  overflow-wrap: anywhere;
+  backdrop-filter: blur(22px);
+}
+.pass-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 22px;
+  border-bottom: 2px dashed #a7d7de4a;
+}
+.pass-top img {
+  width: 30%;
+  border-radius: 12px;
+}
+.pass-top small,
+.pass-list small,
+.pass-top b {
+  color: #68e5d7;
+}
+.pass-wrap h2 {
+  font-size: clamp(21px, 3vw, 30px);
+  margin: 10px 0;
+}
+.pass-sheet .receipt {
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  width: 100%;
+  margin: auto;
+  padding: 18px 0;
+}
+.pass-sheet .qr,
+.pass-dialog .qr {
+  float: none;
+}
+.pass-sheet .receipt p {
+  margin: 10px auto;
+}
+.pass-sheet > p {
+  text-align: center;
+  font-size: 14px;
+}
+.pass-sheet .qr,
+.pass-dialog .qr {
+  background: white;
+  width: min(100%, 220px);
+  padding: 5px;
+  margin: 10px auto 16px;
+  border-radius: 12px;
+}
+.pass-dialog .qr {
+  width: min(100%, 430px);
+}
+.pass-wrap .qr svg,
+.pass-dialog .qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pass-actions,
+.pass-map {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pass-actions a {
+  padding: 10px;
+}
+.pass-actions button,
+.pass-map button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.pass-actions button:first-child:not([data-tab]),
+.pass-actions [aria-pressed='true'],
+.pass-map [aria-pressed='true'] {
+  background: #60dfd0;
+  color: #091e29;
+}
+.pass-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.pass-dialog {
+  width: min(94vw, 660px);
+  max-height: 90dvh;
+  margin: auto;
+}
+.pass-dialog::backdrop {
+  background: #020a19cc;
+}
+.pass-dialog form:first-child {
+  text-align: right;
+}
+.pass-dialog select {
+  width: 100%;
+  min-height: 46px;
+}
+.pass-map {
+  max-height: 35dvh;
+  overflow: auto;
+}
+.pass-map button {
+  padding: 8px;
+}
+.pass-dialog [role='alert'] {
+  color: #ffcb7a;
+}
+@media (max-width: 760px) {
+  .pass-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .pass-top img {
+    max-width: 98px;
+  }
+}
+@media print {
+  body:has(.pass-sheet) * {
+    visibility: hidden;
+  }
+  .pass-sheet,
+  .pass-sheet * {
+    visibility: visible !important;
+  }
+  .pass-sheet {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    color: black;
+    background: white;
+    box-shadow: none;
+  }
+}

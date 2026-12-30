@@ -5,6 +5,10 @@ import { fixture } from './fixture.mjs';
 
 test('PostgreSQL • repeated seed, concurrent counter and online sales, ticket checks', async (t) => {
   const { org, other, ids, users, root, asUser, rpc } = await fixture(t);
+  // Keep the seeded matinees on sale even when tests run after showtime.
+  await root.query(
+    "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
+  );
   const [, manager, counter, customer, second, outsider] = users;
   const desk = (c, op, args, o) => rpc(c, 'desk', op, args, o);
   const shows = (await desk(counter, 'sales')).items;
@@ -65,8 +69,8 @@ test('PostgreSQL • repeated seed, concurrent counter and online sales, ticket 
   await desk(counter, 'checkin', args);
   await assert.rejects(desk(counter, 'checkin', args), /already/);
   assert.equal(
-    (await root.query('select count(*)::int n from audit_log where entity_id=$1', [receipt.id])).rows[0]
-      .n,
+    (await root.query('select count(*)::int n from audit_log where entity_id=$1', [receipt.id]))
+      .rows[0].n,
     2,
   );
   assert.equal((await desk(counter, 'dashboard')).items[0].taken.length, 4);

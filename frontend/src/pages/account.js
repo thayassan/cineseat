@@ -21,35 +21,11 @@ async function account() {
     );
   u.email ? profile(u) : signIn();
 }
-const tiles = (l) =>
-  l.length
-    ? '<div class="tiles">' +
-      l
-        .map(
-          (b) =>
-            `<article style="--u:45"><b>${esc(b.film)}</b><p>${esc(b.status)} · <a href="/ticket/${encodeURIComponent(b.code)}">View ticket</a></p><p>${esc(b.date)} • ${esc(b.time)}<br>Seats ${esc(b.seats.join(', '))}<br>LKR ${Number(b.total).toLocaleString()} • ${esc(b.code)}</p>${b.canCancel ? `<button data-cancel-test="${esc(b.code)}" onclick="cancelTest(this)">Cancel test booking</button>` : ''}</article>`,
-        )
-        .join('') +
-      '</div>'
-    : '<p>None yet.</p>';
 function profile(u) {
   panel(
-    `My profile</h2><section class="profile glass"><p>${esc(u.email)}</p><div class="row"><label>Name<input id="nm" aria-label="Name" placeholder="Name" maxlength="60" value="${esc(u.name)}"></label><label>Mobile<input id="mb" type="tel" aria-label="Mobile" placeholder="Mobile number" maxlength="15" value="${esc(u.mobile)}"></label><button class="play" onclick="saveMe()">Save</button></div><p id="msg" role="status"></p></section><h2>My tickets</h2><h3>Upcoming</h3>` +
-      tiles(u.bookings.filter((b) => b.date >= C.today())) +
-      '<h3>Past</h3>' +
-      tiles(u.bookings.filter((b) => !(b.date >= C.today()))) +
-      `<div class="row"><button onclick="leave('logout')">Log out</button><a href="/admin/login">Staff sign in</a></div>`,
+    `My profile</h2><section class="profile glass"><p>${esc(u.email)}</p><div class="row"><label>Name<input id="nm" aria-label="Name" placeholder="Name" maxlength="60" value="${esc(u.name)}"></label><label>Mobile<input id="mb" type="tel" aria-label="Mobile" placeholder="Mobile number" maxlength="15" value="${esc(u.mobile)}"></label><button class="play" onclick="saveMe()">Save</button></div><p id="msg" role="status"></p></section><h2 id="my-bookings">My Bookings</h2><div id="booking-list"></div><div class="row"><button onclick="leave('logout')">Log out</button><a href="/admin/login">Staff sign in</a></div>`,
   );
-}
-async function cancelTest(button) {
-  if (!confirm('Cancel this test booking and release the seats?')) return;
-  button.disabled = true;
-  const result = await call('cancel', { code: button.dataset.cancelTest });
-  if (result.error) {
-    button.disabled = false;
-    return msg(result.error);
-  }
-  account();
+  bookingList(u.bookings);
 }
 async function saveMe() {
   const result = await call('update', { name: q('#nm').value, mobile: q('#mb').value });

@@ -60,6 +60,8 @@ module.exports = async (ctx, action) => {
       total: b.total,
       film: b.shows?.films?.title || 'Cinema booking',
       status: b.status,
+      starts: b.shows?.starts_at,
+      payment: b.payment_status,
       canCancel:
         b.status === 'confirmed' &&
         !b.tender &&

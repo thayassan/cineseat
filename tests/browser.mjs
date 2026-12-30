@@ -7,10 +7,15 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID, randomInt } from 'node:crypto';
 import { Readable } from 'node:stream';
+import tickets from '../backend/src/services/tickets.js';
 import admin from '../backend/src/controllers/admin.js';
 
 test('role access, counter sale, admission, manager and owner controls, phone checkout and ticket', async (t) => {
   const { org, ids, users, root } = await fixture(t);
+  // Keep the seeded matinees on sale even when tests run after showtime.
+  await root.query(
+    "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
+  );
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({
     executablePath: existsSync(chrome) ? chrome : undefined,
@@ -104,7 +109,15 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         return ok({ ok: true });
       }
       if (user < 0) return deny();
-      if (path === '/api/account/me') return ok({ email: 'person3@example.invalid', bookings: [] });
+      if (path === '/api/account/me')
+        return ok({
+          email: 'person3@example.invalid',
+          bookings: (
+            await root.query('select cs.receipt(b) as item from bookings b where b.user_id=$1', [
+              ids[user],
+            ])
+          ).rows.map((x) => x.item),
+        });
       if (path === '/api/book' || path === '/api/hold') {
         const b = request.postDataJSON();
         return ok(
@@ -119,9 +132,11 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       }
       if (path.startsWith('/api/ticket/')) {
         const b = (
-          await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)])
+          await users[user].query("select my_ticket($1,'read','{}') b", [path.split('/').at(-1)])
         ).rows[0].b;
         if (!b) return deny();
+        if (request.method() === 'POST' && request.postDataJSON().cmd === 'pdf')
+          return ok({ pdf: (await tickets.pdf(b)).toString('base64') });
         return ok(b);
       }
       return deny();
@@ -653,8 +668,23 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.locator('.receipt').waitFor();
   await page.locator('.receipt .qr svg').waitFor();
   await page.getByText(/Seats B1, B2/).waitFor();
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await button('Show QR').click();
+  await page.locator('dialog .qr svg').waitFor();
+  await button('Close').click();
+  const ticketDownload = page.waitForEvent('download');
+  await button('Download PDF').click();
+  assert.match((await ticketDownload).suggestedFilename(), /\.pdf$/);
   await page.goBack();
   await page.locator('.receipt').waitFor();
+  await check();
+  await page.getByRole('link', { name: 'My Bookings', exact: true }).click();
+  await page.locator('#booking-list [data-tab]').first().waitFor();
+  await page.locator('[data-tab=Past]').click();
+  await page.locator('[data-tab=Upcoming]').click();
   await check();
   for (const path of ['/terms', '/privacy', '/help', '/refund-policy']) {
     await go(path);

@@ -11,6 +11,10 @@ test('exclusive countdown, refresh, release, confirmation and separate counter c
   const s = items[0],
     show = s.id;
   await root.query(
+    "update shows set starts_at=starts_at+interval '2 days',ends_at=ends_at+interval '2 days',show_date=show_date+2 where id<>$1",
+    [show],
+  );
+  await root.query(
     "update shows set starts_at=now()+interval '1 hour',ends_at=now()+interval '2 hours' where id=$1",
     [show],
   );

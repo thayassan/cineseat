@@ -206,7 +206,7 @@ async function details() {
  <form><h2>Your details</h2><label>Email<input readonly value="${esc(r.email)}"></label>
  <div class="co-fields"><label>Name (optional)<input autocomplete="name" name="customer" maxlength="60" value="${esc(r.name)}"></label><label>Mobile (optional)<input autocomplete="tel" type="tel" name="mobile" maxlength="24" value="${esc(r.mobile)}"></label></div>
  <div class="co-cost">${rows}<div><span>Booking fee</span><span>LKR 0</span></div><div><b>Total</b><b>${money(total)}</b></div></div>
- <small>Test booking · No payment will be taken.</small><div role="alert"></div>
+ <label>Simulated payment · No money will be taken<select name="outcome"><option value="success">Successful payment</option><option value="failed">Failed payment</option><option value="pending">Pending payment</option><option value="cancelled">Cancel payment and release seats</option></select></label><div role="alert"></div>
  <button class="main">Confirm (test booking)</button></form>`;
   const clock = q('.co-clock'),
     form = panel.querySelector('form'),
@@ -239,12 +239,33 @@ async function details() {
     const result = await api('/api/book', {
       ...payload,
       hold: r.hold,
+      outcome: form.elements.outcome.value,
       name: form.elements.customer.value,
       mobile: form.elements.mobile.value,
     });
+    if (!panel.isConnected || selection !== S) return clearInterval(timer);
+    if (result.simulation) {
+      if (result.simulation === 'cancelled') {
+        clearInterval(timer);
+        sessionStorage.removeItem('continue-checkout');
+        S = null;
+        save();
+        panel.innerHTML =
+          '<h2>Payment cancelled</h2><p>Your seats were released. No money was taken.</p><a href="/movies">Choose another show</a>';
+        return;
+      }
+      busy = false;
+      submit.disabled = false;
+      submit.textContent = 'Retry test payment';
+      error.textContent =
+        'Test payment ' +
+        result.simulation +
+        '. No ticket issued. Choose another result before the timer ends.';
+      return;
+    }
     clearInterval(timer);
-    if (!panel.isConnected || selection !== S) return;
     if (result.error) {
+      if (/reservation expired/i.test(result.error)) return closedCheckout(true);
       if (/sales are closed/i.test(result.error)) return closedCheckout();
       submit.textContent = 'Booking not confirmed';
       error.innerHTML = `${esc(result.error)} <a href="/account">Check my bookings</a>`;

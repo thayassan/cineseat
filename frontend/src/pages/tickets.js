@@ -81,7 +81,7 @@ function showPass(b, result) {
        `<p>${esc(event.kind)} · ${new Date(event.at).toLocaleString('en-GB', { timeZone: 'Asia/Colombo' })}</p>`,
    )
    .join('')}</details>
- <h3>Manage booking</h3><p>${esc(b.payment === 'not_required' ? 'Test booking · No payment taken' : b.payment || b.status)}</p>
+ <h3>Manage booking</h3><p>${esc(b.simulation ? 'Test payment · ' + b.simulation + ' · No money taken' : b.payment === 'not_required' ? 'Test booking · No payment taken' : b.payment || b.status)}</p>
  <div class="pass-actions">${future(b.moveBy) ? action('move', 'Reschedule') : ''}${future(b.seatBy) ? action('seat', 'Change seats') : ''}${future(b.cancelBy) ? action('cancel', 'Cancel booking') : ''}
  ${active && b.emailEnabled ? action('email', 'Resend email') + (ticketDate(b) > Date.now() ? action('remind', b.reminders ? 'Turn off reminder' : 'Email reminders · 24h & 1h') : '') : ''}
  ${ended && b.status !== 'cancelled' ? action('rate', b.rating ? 'Rated ' + b.rating + '/5' : 'Rate experience') : ''}
@@ -210,7 +210,9 @@ function showPass(b, result) {
 async function changePass(b, cmd, send) {
   const same = cmd === 'seat',
     types = b.seatTypes.split(',').map((t) => t.trim()),
-    need = types.length;
+    need = types.length,
+    premium = same && need === 1 && types[0] === 'S' && b.simulation === 'success';
+  let upgrade = 0;
   const date = (s) =>
     new Date(ticketDate(s)).toLocaleString('en-GB', {
       timeZone: 'Asia/Colombo',
@@ -376,7 +378,11 @@ async function changePass(b, cmd, send) {
     paint();
   }
   function valid(t) {
-    return status && types.includes(t.type) && !status.taken.includes(t.id);
+    return (
+      status &&
+      (types.includes(t.type) || (premium && t.type === 'P')) &&
+      !status.taken.includes(t.id)
+    );
   }
   function paint() {
     map?.update(selected, status, valid);
@@ -384,7 +390,7 @@ async function changePass(b, cmd, send) {
     find('[data-action=next]').disabled = !hold || unchanged();
   }
   function comparison() {
-    footer.innerHTML = `<div><small>Current → New</small>${esc(b.seats.join(', '))} → <b class="new-seats">${esc(selected.join(', '))}</b></div><div><small>No extra charge</small>${money(b.total)} · <span class="remaining"></span></div>
+    footer.innerHTML = `<div><small>Current → New</small>${esc(b.seats.join(', '))} → <b class="new-seats">${esc(selected.join(', '))}</b></div><div><span class="charge"><small>No extra charge</small>${money(b.total)}</span> · <span class="remaining"></span></div>
  ${stage === 3 ? action('edit', 'Edit seats') : same ? action('keep', 'Keep current seat' + (need > 1 ? 's' : '')) : action('back', 'Back')}
  <button class="main" data-action="next" disabled>${stage === 3 ? 'Confirm reschedule' : same ? 'Confirm seat change' : 'Review changes'}</button>`;
   }
@@ -395,7 +401,7 @@ async function changePass(b, cmd, send) {
     for (const id of ids) {
       const seat = layout.find((t) => t.id === id),
         i = remaining.indexOf(seat?.type);
-      if (!seat || !valid(seat) || i < 0) {
+      if (!seat || !valid(seat) || (i < 0 && !(premium && seat.type === 'P' && remaining.length))) {
         error.textContent = 'Choose seats matching your ticket categories.';
         return;
       }
@@ -405,6 +411,8 @@ async function changePass(b, cmd, send) {
     error.textContent = '';
     await release();
     selected = ids;
+    upgrade = 0;
+    find('.charge').innerHTML = '<small>No extra charge</small>' + money(b.total);
     if (ids.length === need && !unchanged()) {
       const r = await send('hold', {
         from: b.show,
@@ -421,6 +429,12 @@ async function changePass(b, cmd, send) {
         error.textContent = r.error;
       } else {
         hold = r.hold;
+        upgrade = r.upgrade || 0;
+        if (upgrade)
+          find('.charge').innerHTML =
+            '<label>Test upgrade +' +
+            money(upgrade) +
+            ' · No charge<select name="upgrade"><option value="success">Success</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="cancelled">Cancel upgrade</option></select></label>';
         expires = Date.now() + Date.parse(r.expires) - Date.parse(r.now);
       }
     } else if (unchanged()) error.textContent = 'Choose a different seat to continue.';
@@ -435,6 +449,7 @@ async function changePass(b, cmd, send) {
       group = C.group(layout, id);
     if (selected.includes(id)) return choose(selected.filter((x) => !group.includes(x)));
     let keep = selected.slice();
+    if (premium) keep = [];
     if (keep.length === need) {
       const type = layout.find((x) => x.id === id)?.type;
       const replace = keep.find((x) => layout.find((t) => t.id === x)?.type === type);
@@ -448,7 +463,7 @@ async function changePass(b, cmd, send) {
     if (!preserve) selected = [];
     body.innerHTML = `<p>${date(show)} · ${esc(C.hallNames[show.hall])} · ${esc(show.version)}</p>
  <strong>Choose ${need} ${esc([...new Set(types)].map((t) => hallTypes[t] + (new Set(types).size > 1 ? ' × ' + types.filter((x) => x === t).length : '')).join(', '))} seat${need === 1 ? '' : 's'}</strong>
- <div class="swap-suggest">${['Best available', 'Centre', 'Aisle', 'Front', 'Back', ...(need > 1 ? ['Together'] : [])].map((x) => `<button data-pref="${x}">${x}</button>`).join('')}</div>
+ ${premium ? '<small>Or select a Premium seat to test an upgrade.</small>' : ''}<div class="swap-suggest">${['Best available', 'Centre', 'Aisle', 'Front', 'Back', ...(need > 1 ? ['Together'] : [])].map((x) => `<button data-pref="${x}">${x}</button>`).join('')}</div>
  <div class="hm"></div><small class="swap-key">${same ? '<b>● Current</b> · ' : ''}<em>✓ New</em> · Available · Grey booked · Orange held · Red maintenance</small>
  <small>Your original seats stay booked until you confirm.</small>`;
     comparison();
@@ -511,6 +526,8 @@ async function changePass(b, cmd, send) {
     }
     lock(true);
     const r = await send('move', {
+      upgrade,
+      outcome: find('[name=upgrade]')?.value,
       from: b.show,
       original: b.seats,
       destination: show.id,
@@ -518,6 +535,18 @@ async function changePass(b, cmd, send) {
       accepted: true,
       hold,
     });
+    if (r.simulation) {
+      lock(false);
+      if (r.simulation === 'cancelled') {
+        hold = null;
+        dialog.close();
+        notify('Upgrade cancelled. Original ticket kept.');
+        return;
+      }
+      error.textContent =
+        'Test upgrade ' + r.simulation + '. Original ticket kept. Choose a result and retry.';
+      return;
+    }
     if (r.error) {
       lock(false);
       error.textContent = r.error + ' Refresh your ticket before retrying.';

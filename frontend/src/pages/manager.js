@@ -79,7 +79,24 @@ staffPages['/admin/reports'] = (root, data) => {
     notice(
       'By booking date in Colombo. Online totals include test bookings. Cancelled bookings are excluded.',
     ) +
-    '<div class="totals"></div>';
+    '<div class="totals"></div><details class="glass"><summary>Test payments · Latest 50</summary><button type="button" class="sim-load">Refresh test payments</button><div class="sim-list" aria-live="polite"></div></details>';
+  const load = root.querySelector('.sim-load');
+  load.onclick = async () => {
+    load.disabled = true;
+    const result = await api('/api/simulations', {});
+    load.disabled = false;
+    root.querySelector('.sim-list').innerHTML = result.error
+      ? esc(result.error)
+      : result.rows
+          .map(
+            (x) =>
+              `<p><strong>${esc(x.purpose)} · ${esc(x.state)} · ${money(x.amount)}</strong><br><small>${esc(x.reference)} · ${new Date(x.updated).toLocaleString('en-GB', { timeZone: 'Asia/Colombo' })} Colombo · Attempts ${x.attempts}</small></p>`,
+          )
+          .join('') || 'No test payments yet.';
+  };
+  load.parentElement.ontoggle = () => {
+    if (load.parentElement.open) load.click();
+  };
   const target = root.querySelector('.totals');
   function drawReport(rows) {
     const sum = (k) => rows.reduce((n, x) => n + Number(x[k]), 0);

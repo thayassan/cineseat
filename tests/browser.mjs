@@ -11,7 +11,7 @@ import tickets from '../backend/src/services/tickets.js';
 import admin from '../backend/src/controllers/admin.js';
 
 test('role access, counter sale, admission, manager and owner controls, phone checkout and ticket', async (t) => {
-  const { org, ids, users, root } = await fixture(t);
+  const { org, ids, users, root, rpc } = await fixture(t);
   // Keep the seeded matinees on sale even when tests run after showtime.
   await root.query(
     "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
@@ -93,6 +93,8 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       const deny = () =>
         route.fulfill({ headers, status: 401, json: { success: false, error: 'Please sign in.' } });
       if (path === '/api/catalog') return ok(await publicData());
+      if (path === '/api/simulations')
+        return ok(await rpc(users[user], 'simulate', 'dashboard', {}, org));
       if (path === '/api/tenant') return ok({});
       if (path === '/api/taken') {
         const taken = (
@@ -122,11 +124,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         const b = request.postDataJSON();
         return ok(
           (
-            await users[user].query('select checkout($1,$2,$3) b', [
-              org,
-              path === '/api/book' ? 'confirm' : b.release ? 'release' : 'reserve',
-              b,
-            ])
+            await users[user].query(
+              path === '/api/book' ? 'select simulate($1,$2,$3) b' : 'select checkout($1,$2,$3) b',
+              [org, path === '/api/book' ? 'confirm' : b.release ? 'release' : 'reserve', b],
+            )
           ).rows[0].b,
         );
       }
@@ -554,6 +555,8 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.getByText('Changes saved.').waitFor();
   await check();
   await visit('/admin/reports');
+  await page.getByText('Test payments · Latest 50').click();
+  await page.getByText('No test payments yet.').waitFor();
   await button('Run report').click();
   await page
     .getByText(/· card/)
@@ -673,7 +676,12 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     await page.setViewportSize({ width, height: 800 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
-  await button('Confirm (test booking)').click();
+  for (const result of ['pending', 'failed', 'success']) {
+    await page.locator('[name=outcome]').selectOption(result);
+    await button(result === 'pending' ? 'Confirm (test booking)' : 'Retry test payment').click();
+    if (result !== 'success')
+      await page.getByText('Test payment ' + result, { exact: false }).waitFor();
+  }
   await page.waitForURL('**/booking/result');
   await page.getByRole('link', { name: 'Open ticket' }).click();
   await page.reload();

@@ -15,12 +15,13 @@ exports.checkout = async ({ req, res, supabase, cfg }, confirm = false) => {
   const token = tokenOf(req);
   if (!token) return fail(res, 401, 'Sign in to reserve seats.');
   const args = await readJson(req);
-  const op = confirm ? 'confirm' : args.release ? 'release' : 'reserve';
-  if (!args.show || !cfg.organizationId || (op !== 'reserve' && !args.hold))
+  const dashboard = confirm === 'dashboard';
+  const op = dashboard ? 'dashboard' : confirm ? 'confirm' : args.release ? 'release' : 'reserve';
+  if (!cfg.organizationId || (!dashboard && (!args.show || (op !== 'reserve' && !args.hold))))
     return fail(res, 400, 'Return to checkout to reserve seats.');
   const { data, error } = await supabase
     .client(token)
-    .rpc('checkout', { p_org: cfg.organizationId, op, args });
+    .rpc(confirm ? 'simulate' : 'checkout', { p_org: cfg.organizationId, op, args });
   if (error) {
     if (['PGRST301', 'PGRST303', '42501'].includes(error.code))
       return fail(res, 401, 'Please sign in.');

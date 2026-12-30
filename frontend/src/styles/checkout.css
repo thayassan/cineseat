@@ -121,3 +121,26 @@
     font-size: 12px;
   }
 }
+.co select[name='outcome'],
+.charge select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px;
+  font-size: 1rem;
+  border-radius: 12px;
+  background: #0b1c2e;
+  color: #ebf7ff;
+  border: 1px solid #57d8cb88;
+}
+.sim-list {
+  overflow-wrap: anywhere;
+  max-height: 48vh;
+  overflow-y: auto;
+}
+.sim-list p {
+  padding: 12px;
+  border-bottom: 1px solid #bedfff35;
+}

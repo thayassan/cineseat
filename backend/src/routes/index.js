@@ -86,6 +86,7 @@ module.exports = async (ctx) => {
     limit(cfg, req, 'hold', 40, 60000);
     return booking.checkout(ctx);
   }
+  if (route === 'POST /api/simulations') return booking.checkout(ctx, 'dashboard');
   if (route === 'POST /api/book') {
     limit(cfg, req, 'book', 20, 600000);
     return booking.checkout(ctx, true);
@@ -94,7 +95,7 @@ module.exports = async (ctx) => {
     limit(cfg, req, 'payhere', 20, 600000);
     return payhere.checkout(ctx);
   }
-  if (['GET','POST'].includes(req.method) && url.pathname.startsWith('/api/ticket/'))
+  if (['GET', 'POST'].includes(req.method) && url.pathname.startsWith('/api/ticket/'))
     return ticket(ctx, url.pathname.split('/').pop());
   if (url.pathname.startsWith('/api/admin/')) return admin(ctx);
   const a =

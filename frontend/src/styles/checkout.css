@@ -1,0 +1,123 @@
+.co {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 24px;
+  max-width: 1080px;
+  margin: 28px auto;
+}
+.co > .glass {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid #bedfff35;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #263d55a3, #0c1929b8);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 18px 56px #0003,
+    inset 0 1px #ffffff12;
+  overflow-wrap: anywhere;
+}
+.co-film,
+.co-fields {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 18px;
+  align-items: center;
+}
+.co-film img {
+  width: 100%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px #0005;
+}
+.co h2 {
+  font-size: clamp(22px, 2.3vw, 32px);
+  margin: 14px 0;
+}
+.co-film strong,
+.co-clock,
+.co-close,
+.co-cost div:last-child {
+  color: #68ebda;
+}
+.co-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.co label,
+.co small,
+.co-close {
+  display: block;
+  color: #c4d4e6;
+  font-size: 14px;
+}
+.co input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 14px;
+  font-size: 16px;
+}
+.co-time,
+.co-cost div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+.co-time {
+  background: #40ead411;
+  border: 1px solid #56ded446;
+  border-radius: 16px;
+  padding: 14px;
+}
+.co-clock {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.co .urgent strong,
+.co-close.urgent,
+.co [role='alert'] {
+  color: #ffd07d;
+}
+.co-cost div:last-child {
+  border-top: 1px solid #bedfff33;
+  padding: 14px 0;
+  font-size: 21px;
+  margin-top: 8px;
+}
+.co .main {
+  width: 100%;
+  margin-top: 16px;
+}
+.co-close {
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .co {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin: 14px auto;
+  }
+  .co-film {
+    grid-template-columns: 82px 1fr;
+  }
+  .co-film h2,
+  .co-film p {
+    margin: 4px 0;
+  }
+  .co-fields {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .co-clock {
+    font-size: 23px;
+  }
+  .co-time small {
+    font-size: 12px;
+  }
+}

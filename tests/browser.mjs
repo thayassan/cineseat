@@ -91,12 +91,12 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       if (path === '/api/tenant') return ok({});
       if (path === '/api/taken') {
         const taken = (
-          await root.query('select seat_availability($1,$2) taken', [
+          await root.query('select checkout_status($1,$2) taken', [
             org,
             url.searchParams.get('show'),
           ])
         ).rows[0].taken;
-        return ok({ taken });
+        return ok(taken);
       }
       if (path === '/api/account/code') return ok({ sent: true });
       if (path === '/api/account/verify' && request.postDataJSON().code === challenge) {
@@ -105,16 +105,14 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       }
       if (user < 0) return deny();
       if (path === '/api/account/me') return ok({ email: 'person3@example.invalid', bookings: [] });
-      if (path === '/api/book') {
+      if (path === '/api/book' || path === '/api/hold') {
         const b = request.postDataJSON();
         return ok(
           (
-            await users[user].query('select create_booking($1,$2,$3,$4,$5,null) b', [
-              b.film,
-              b.show,
-              b.adult,
-              b.child,
-              b.seats,
+            await users[user].query('select checkout($1,$2,$3) b', [
+              org,
+              path === '/api/book' ? 'confirm' : b.release ? 'release' : 'reserve',
+              b,
             ])
           ).rows[0].b,
         );
@@ -631,13 +629,23 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await button('Continue').click();
   await page.reload();
   await page.getByText('2 of 2 seats B1, B2', { exact: false }).waitFor();
-  await button('Confirm (test booking)').click();
+  await button('Sign in to reserve').click();
   await page.locator('#em').fill('person3@example.invalid');
   await button('Send code').click();
   await page.locator('#otp').fill(challenge);
   await button('Sign in').click();
   await page.waitForURL('**/checkout');
   await page.getByText('2 of 2 seats B1, B2', { exact: false }).waitFor();
+  await page.locator('.co-clock').waitFor();
+  const expiry = await page.evaluate(() => S.expires);
+  assert.ok(expiry);
+  await page.reload();
+  await page.locator('.co-clock').waitFor();
+  assert.equal(await page.evaluate(() => S.expires), expiry);
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   await button('Confirm (test booking)').click();
   await page.waitForURL('**/booking/result');
   await page.getByRole('link', { name: 'Open ticket' }).click();

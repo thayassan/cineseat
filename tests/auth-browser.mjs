@@ -64,6 +64,15 @@ test('sign-in forms, Google checkout return, resets, MFA, owner step-up, and cou
         });
       case '/api/tenant':
         return ok();
+      case '/api/hold':
+        return ok({
+          hold: 'sample',
+          email,
+          prices: { S: { adult: 100 }, P: { adult: 150 } },
+          now: new Date(),
+          expires: new Date(Date.now() + 300000),
+          deadline: new Date(Date.now() + 600000),
+        });
       case '/api/taken':
         return ok({ taken: [] });
       case '/api/account/refresh':
@@ -161,6 +170,10 @@ test('sign-in forms, Google checkout return, resets, MFA, owner step-up, and cou
       .evaluate(() => JSON.stringify(sessionStorage))
       .then((s) => s.includes(googleCode))),
   );
+  await page.locator('.co-clock').waitFor();
+  await page.clock.fastForward(301000);
+  await page.getByRole('heading', { name: 'Seat reservation expired' }).waitFor();
+  assert.equal(await button('Confirm (test booking)').count(), 0);
   role = null;
   await visit('/admin/login');
   await button('Set or reset password').click();

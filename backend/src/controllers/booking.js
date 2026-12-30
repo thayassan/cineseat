@@ -4,31 +4,37 @@ const { ok, fail } = require('../utils/respond'),
 exports.taken = async ({ res, url, supabase, cfg }) => {
   const show = url.searchParams.get('show');
   if (!show || !cfg.organizationId) return fail(res, 400, 'Bad show.');
-  const { data, error } = await supabase.db.rpc('seat_availability', {
+  const { data, error } = await supabase.db.rpc('checkout_status', {
     p_org: cfg.organizationId,
     p_show: show,
   });
   if (error) return fail(res, 503, 'Seat availability is temporarily unavailable.');
-  ok(res, { taken: data || [] });
+  ok(res, data || { open: false, taken: [] });
 };
-exports.book = async ({ req, res, supabase }) => {
-  const b = await readJson(req),
-    token = tokenOf(req);
-  if (!token) return fail(res, 401, 'Please sign in to book.');
-  const c = supabase.client(token),
-    { data, error } = await c.rpc('create_booking', {
-      p_film_id: b.film,
-      p_show_id: b.show,
-      p_adult: b.adult,
-      p_child: b.child,
-      p_seat_ids: b.seats,
-      p_email: b.email,
-    });
-  if (error)
+exports.checkout = async ({ req, res, supabase, cfg }, confirm = false) => {
+  const token = tokenOf(req);
+  if (!token) return fail(res, 401, 'Sign in to reserve seats.');
+  const args = await readJson(req);
+  const op = confirm ? 'confirm' : args.release ? 'release' : 'reserve';
+  if (!args.show || !cfg.organizationId || (op !== 'reserve' && !args.hold))
+    return fail(res, 400, 'Return to checkout to reserve seats.');
+  const { data, error } = await supabase
+    .client(token)
+    .rpc('checkout', { p_org: cfg.organizationId, op, args });
+  if (error) {
+    if (['PGRST301', 'PGRST303', '42501'].includes(error.code))
+      return fail(res, 401, 'Please sign in.');
+    if (['23505', 'P0001'].includes(error.code))
+      return fail(
+        res,
+        409,
+        error.code === '23505' ? 'A seat was just reserved. Choose again.' : error.message,
+      );
     return fail(
       res,
-      error.code === '23505' ? 409 : error.code === 'PGRST301' ? 401 : 400,
-      ['23505', 'P0001'].includes(error.code) ? error.message : 'Unable to book this show.',
+      503,
+      'Unable to verify this reservation. Check your bookings before retrying.',
     );
+  }
   ok(res, data);
 };

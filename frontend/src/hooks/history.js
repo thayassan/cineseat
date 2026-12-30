@@ -18,7 +18,7 @@ function save() {
     history.replaceState({ v: view.v }, '');
   } catch {}
 }
-const raw = { account, lastTicket, draw, details, pay };
+const raw = { account, lastTicket, draw, details };
 // Route changes push one entry. Editing the current selection replaces it.
 const paths = {
   account: '/account',
@@ -35,7 +35,9 @@ for (const name of [...Object.keys(paths), 'film', 'draw']) {
       history.pushState({ v: name }, '', path);
     view = { v: name };
     save();
-    return raw[name](...args);
+    const result = raw[name](...args);
+    if (name === 'draw' && S?.deadline && q('.bar')) watchSales(q('.bar'), S.deadline, true);
+    return result;
   };
 }
 app.addEventListener('input', save);

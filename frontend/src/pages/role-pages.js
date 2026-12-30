@@ -10,6 +10,7 @@ function customerMovieDetails() {
 }
 async function checkoutPage(choose = false) {
   const show = C.shows.find((s) => s.id === S?.show && (!s.film || s.film === S.film));
+  if (!show && S?.film) return closedCheckout();
   if (
     !show ||
     !C.halls[show.hall] ||
@@ -21,10 +22,23 @@ async function checkoutPage(choose = false) {
   }
   const path = routePath(),
     selected = S;
+  if (choose && S.hold) {
+    await api('/api/hold', { release: true, show: S.show, hold: S.hold });
+    if (path !== routePath() || selected !== S) return;
+    delete S.hold;
+    delete S.expires;
+    save();
+  }
   const r = await api('/api/taken?show=' + encodeURIComponent(S.show));
   if (path !== routePath() || selected !== S) return;
   if (r.error)
     return staticPage('Could not load seats', '<button onclick="route()">Try again</button>');
+  if (r.open === false) return closedCheckout();
+  S.deadline = r.deadline;
+  if (!choose && S.hold && S.seats.length === S.adult + S.child) {
+    if (Date.parse(S.expires) <= Date.parse(r.now)) return closedCheckout(true);
+    return details();
+  }
   S.taken = r.taken;
   S.seats = S.seats.filter(
     (id) => !S.taken.includes(id) && C.seats(show.hall).some((s) => s.id === id),
@@ -94,6 +108,8 @@ function customerPolicy(title) {
   };
   staticPage(
     title,
-    '<p class="note">DRAFT FOR REVIEW</p>' + text[title] + '<p><a href="/help">Booking help</a></p>',
+    '<p class="note">DRAFT FOR REVIEW</p>' +
+      text[title] +
+      '<p><a href="/help">Booking help</a></p>',
   );
 }

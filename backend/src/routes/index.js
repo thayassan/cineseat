@@ -65,17 +65,10 @@ module.exports = async (ctx) => {
         .from('halls')
         .select('id,name,rows,prices,cinema_name,specs')
         .eq('active', true),
-      sq = ctx.supabase.db
-        .from('shows')
-        .select(
-          'id,film_id,hall_id,show_date,time_label,audio,subtitles,format,fares,paused,sale_open,sale_close',
-        )
-        .eq('active', true)
-        .eq('cancelled', false);
+      sq = ctx.supabase.db.rpc('online_shows', { p_org: org });
     if (org) {
       fq = fq.eq('organization_id', org);
       hq = hq.eq('organization_id', org);
-      sq = sq.eq('organization_id', org);
     }
     const [{ data: fs, error: fe }, { data: hs, error: he }, { data: ss, error: se }, banners] =
       await Promise.all([fq, hq, sq, ctx.supabase.db.rpc('active_banners', { p_org: org })]);
@@ -84,19 +77,18 @@ module.exports = async (ctx) => {
       films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
       banners: banners.data || [],
       halls: hs || [],
-      shows: (ss || []).filter(
-        (s) =>
-          !s.paused &&
-          (!s.sale_open || Date.parse(s.sale_open) <= Date.now()) &&
-          (!s.sale_close || Date.parse(s.sale_close) > Date.now()),
-      ),
+      shows: ss || [],
       error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,
     });
   }
   if (route === 'GET /api/taken') return booking.taken(ctx);
+  if (route === 'POST /api/hold') {
+    limit(cfg, req, 'hold', 40, 60000);
+    return booking.checkout(ctx);
+  }
   if (route === 'POST /api/book') {
     limit(cfg, req, 'book', 20, 600000);
-    return booking.book(ctx);
+    return booking.checkout(ctx, true);
   }
   if (route === 'POST /api/payhere/checkout') {
     limit(cfg, req, 'payhere', 20, 600000);

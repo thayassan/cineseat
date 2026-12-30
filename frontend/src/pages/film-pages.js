@@ -43,6 +43,8 @@ async function pick(f, s) {
   if (previous !== routePath() || S?.show !== s) return;
   if (availability.error)
     return staticPage('Seat availability unavailable', '<a href="/movies">Browse films</a>');
+  if (availability.open === false) return closedCheckout();
+  S.deadline = availability.deadline;
   S.taken = availability.taken;
   save(true);
   draw();
@@ -98,45 +100,162 @@ function draw() {
 }
 const bar = (total, need, go, label, ok) =>
   `<div class="bar glass"><button onclick="${go == 'details()' ? 'film(S.film)' : 'draw()'}">‹ Back</button><div class="sum">${S.seats.length} of ${need} seats ${S.seats.join(', ')}<br><b>LKR ${total.toLocaleString()}</b></div><button class="main" ${ok ? '' : 'disabled'} onclick="${go}">${ok ? label : `Choose ${need - S.seats.length} more seat${need - S.seats.length > 1 ? 's' : ''}`}</button></div>`;
-function details() {
-  const map = C.seats(C.shows.find((s) => s.id == S.show).hall);
-  const total = S.seats.reduce(
-    (t, id, i) =>
-      t + ratesFor(S.show)[map.find((s) => s.id == id).type][i < S.adult ? 'adult' : 'child'],
-    0,
-  );
-  app.innerHTML =
-    steps(2, 'draw()') +
-    `<h2>Your details</h2><p>${esc(C.films.find((f) => f.id == S.film).title)} • ${esc(C.shows.find((s) => s.id == S.show).date) + ' · ' + esc(C.shows.find((s) => s.id == S.show).time)}</p><div class="breakdown glass">${S.seats.map((id, i) => `<div><span>${id} • ${i < S.adult ? 'Adult' : 'Child'}</span><span>LKR ${ratesFor(S.show)[map.find((s) => s.id == id).type][i < S.adult ? 'adult' : 'child'].toLocaleString()}</span></div>`).join('')}<div><span>Booking fee</span><span>LKR 0</span></div><div><b>Total</b><b>LKR ${total.toLocaleString()}</b></div></div><p>This test booking uses your signed-in email. No payment will be taken.</p><p id="err" role="alert"></p>` +
-    bar(total, S.adult + S.child, 'pay()', 'Confirm (test booking)', true);
-  scrollTo(0, 0);
+const salesClock = (value) =>
+  new Date(value).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Colombo',
+  });
+function watchSales(node, deadline, seatPage = false) {
+  if (node.querySelector('.co-close')) return;
+  const note = document.createElement('small');
+  note.className = 'co-close';
+  (seatPage ? node.querySelector('.sum') : node).append(note);
+  const timer = setInterval(tick, 1000);
+  function tick() {
+    if (!node.isConnected) return clearInterval(timer);
+    const left = Date.parse(deadline) - Date.now();
+    if (left <= 0) {
+      clearInterval(timer);
+      if (seatPage) return closedCheckout();
+      node.disabled = true;
+      note.textContent = 'Sales closed';
+    } else {
+      note.textContent = 'Sales close ' + salesClock(deadline) + ' · Colombo';
+      note.classList.toggle('urgent', left <= 900000);
+    }
+  }
+  tick();
 }
-async function pay() {
-  const selection = S;
-  const r = await api('/api/book', {
+function closedCheckout(holdExpired = false) {
+  const filmId = S?.film;
+  staticPage(
+    holdExpired ? 'Seat reservation expired' : 'Sales closed',
+    `<p role="alert">${holdExpired ? 'Your seats are no longer held. Check availability to try again.' : 'This screening is no longer on sale. Choose another time to continue.'}</p>
+ ${holdExpired ? '<button class="main" onclick="checkoutPage(true)">Choose seats again</button>' : ''}
+ <button id="co-next">Choose another showtime</button> <a href="/movies">Browse movies</a>`,
+  );
+  q('#co-next').onclick = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      await loadCatalogue();
+    } catch {
+      button.disabled = false;
+      button.textContent = 'Retry loading showtimes';
+      return;
+    }
+    if (button.isConnected) C.films.some((f) => f.id === filmId) ? film(filmId) : movies();
+  };
+}
+async function details() {
+  const selection = S,
+    show = C.shows.find((s) => s.id === S.show),
+    movie = C.films.find((f) => f.id === S.film);
+  if (!show || !movie) return closedCheckout();
+  const payload = {
     film: S.film,
     show: S.show,
+    hall: show.hall,
     adult: S.adult,
     child: S.child,
     seats: S.seats,
-    email: S.email,
-  });
-  if (S !== selection || routePath() !== '/checkout') return;
+  };
+  app.innerHTML =
+    steps(2, 'checkoutPage(true)') +
+    `<section class="co">
+ <aside class="glass"><p class="eyebrow">YOUR SCREENING</p>
+ <div class="co-film"><img ${imageAttrs(movie)}><div><h2>${esc(movie.title)}</h2><strong>${esc(dateLabel(show.date))} · ${esc(show.time)}</strong><p>${esc(C.hallNames[show.hall] || show.hall)}<br>${esc(show.version || movie.language)}</p></div></div>
+ <p>${S.seats.length} of ${S.adult + S.child} seats ${esc(S.seats.join(', '))}</p>
+ <button onclick="checkoutPage(true)">Change seats</button></aside>
+ <section class="glass" id="co-panel" aria-live="polite">Checking seat availability…</section></section>`;
+  scrollTo(0, 0);
+  const panel = q('#co-panel');
+  const r = await api('/api/hold', payload);
+  if (!panel.isConnected || S !== selection) return;
   if (r.status === 401) {
-    sessionStorage.setItem('continue-checkout', 'yes');
-    account();
+    panel.innerHTML =
+      '<h2>Sign in to hold your seats</h2><p>Your selection is saved in this tab. Seats are reserved after sign-in, subject to availability.</p><button class="main">Sign in to reserve</button>';
+    panel.querySelector('button').onclick = () => {
+      sessionStorage.setItem('continue-checkout', 'yes');
+      account();
+    };
     return;
   }
-  if (r.status === 409) return checkoutPage();
   if (r.error) {
-    q('#err').textContent = r.error;
+    if (/sales are closed|screening unavailable/i.test(r.error)) return closedCheckout();
+    panel.innerHTML = `<p role="alert">${esc(r.error)}</p><button onclick="checkoutPage(true)">Review seats</button>`;
     return;
   }
-  sessionStorage.setItem('booking-result', r.code);
-  sessionStorage.removeItem('continue-checkout');
-  S = null;
-  view = { v: 'lastTicket' };
-  history.replaceState({}, '', '/booking/result');
+  S.hold = r.hold;
+  S.expires = r.expires;
   save();
-  return ticketPage(true);
+  const map = C.seats(show.hall);
+  let total = 0;
+  const rows = S.seats
+    .map((id, i) => {
+      const type = map.find((s) => s.id === id).type,
+        adult = i < S.adult;
+      const price = Number(r.prices[type === 'W' ? 'S' : type][adult ? 'adult' : 'child']);
+      total += price;
+      return `<div><span>${esc(id)} · ${adult ? 'Adult' : 'Child'}</span><span>${money(price)}</span></div>`;
+    })
+    .join('');
+  panel.removeAttribute('aria-live');
+  panel.innerHTML = `<div class="co-time"><div><b>Seats held for</b><small>Sales close ${salesClock(r.deadline)} · Colombo</small></div><strong class="co-clock" role="timer"></strong></div>
+ <form><h2>Your details</h2><label>Email<input readonly value="${esc(r.email)}"></label>
+ <div class="co-fields"><label>Name (optional)<input autocomplete="name" name="customer" maxlength="60" value="${esc(r.name)}"></label><label>Mobile (optional)<input autocomplete="tel" type="tel" name="mobile" maxlength="24" value="${esc(r.mobile)}"></label></div>
+ <div class="co-cost">${rows}<div><span>Booking fee</span><span>LKR 0</span></div><div><b>Total</b><b>${money(total)}</b></div></div>
+ <small>Test booking · No payment will be taken.</small><div role="alert"></div>
+ <button class="main">Confirm (test booking)</button></form>`;
+  const clock = q('.co-clock'),
+    form = panel.querySelector('form'),
+    submit = form.querySelector('button'),
+    error = form.querySelector('[role=alert]');
+  const offset = Date.parse(r.now) - Date.now(),
+    remaining = () => Date.parse(r.expires) - Date.now() - offset;
+  let busy = false;
+  const timer = setInterval(tick, 500);
+  function tick() {
+    if (!panel.isConnected) return clearInterval(timer);
+    const left = Math.max(0, Math.ceil(remaining() / 1000));
+    if (!left && !busy) {
+      clearInterval(timer);
+      return closedCheckout(Date.parse(r.deadline) > Date.now() + offset);
+    }
+    clock.textContent = [Math.floor(left / 60), left % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':');
+    clock.parentNode.classList.toggle('urgent', left <= 60);
+  }
+  tick();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy || submit.disabled) return;
+    if (remaining() <= 0) return tick();
+    busy = true;
+    submit.disabled = true;
+    submit.textContent = 'Confirming…';
+    const result = await api('/api/book', {
+      ...payload,
+      hold: r.hold,
+      name: form.elements.customer.value,
+      mobile: form.elements.mobile.value,
+    });
+    clearInterval(timer);
+    if (!panel.isConnected || selection !== S) return;
+    if (result.error) {
+      if (/sales are closed/i.test(result.error)) return closedCheckout();
+      submit.textContent = 'Booking not confirmed';
+      error.innerHTML = `${esc(result.error)} <a href="/account">Check my bookings</a>`;
+      return;
+    }
+    sessionStorage.setItem('booking-result', result.code);
+    sessionStorage.removeItem('continue-checkout');
+    S = null;
+    view = { v: 'lastTicket' };
+    history.replaceState({}, '', '/booking/result');
+    save();
+    return ticketPage(true);
+  };
 }

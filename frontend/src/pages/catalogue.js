@@ -1,5 +1,11 @@
 const showsFor = (f) =>
-  C.shows.filter((s) => (!s.film || s.film === f.id) && C.halls[s.hall] && s.date >= C.today());
+  C.shows.filter(
+    (s) =>
+      (!s.film || s.film === f.id) &&
+      C.halls[s.hall] &&
+      s.date >= C.today() &&
+      (!s.deadline || Date.parse(s.deadline) > Date.now()),
+  );
 const dateLabel = (date) =>
   date === C.today()
     ? 'Today'
@@ -284,7 +290,12 @@ raw.film = (id) => {
         api('/api/taken?show=' + encodeURIComponent(s.id)).then((r) => {
           if (!b.isConnected || r.error) return;
           const left = C.seats(s.hall).length - r.taken.length;
-          b.disabled = left <= 0;
+          b.disabled = left <= 0 || r.open === false;
+          if (r.open === false) {
+            b.textContent = 'Sales closed';
+            return;
+          }
+          if (r.deadline && left > 0) watchSales(b, r.deadline);
           b.querySelector('small').textContent = left > 0 ? left + ' seats · ' + price : 'Sold out';
         });
       }

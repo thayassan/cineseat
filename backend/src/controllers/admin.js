@@ -51,7 +51,7 @@ const routes = {
     management,
     'manage_cinema',
     'show',
-    'action id film hall date time duration audio subtitles format slots fares version destination booking seats accepted reason open close destinationVersion contact task',
+    'action id film hall date time duration audio subtitles format slots fares version destination booking seats accepted reason open close destinationVersion contact task onlineMinutes counterMinutes',
   ],
   'GET pricing': [management, 'manage_cinema', 'pricing'],
   'POST pricing': [management, 'manage_cinema', 'price', 'id Sadult Schild Padult Pchild'],

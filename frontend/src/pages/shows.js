@@ -175,7 +175,14 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     }
   }
   const version = (s) => ({ id: s.id, version: s.version });
+  const cutoffs = (s) =>
+    s.sale_close && s.sale_close === s.starts_at
+      ? { onlineMinutes: 0, counterMinutes: 0 }
+      : { onlineMinutes: s.online_minutes ?? 10, counterMinutes: s.counter_minutes ?? 15 };
+  const cutoffFields = (r) =>
+    `<p>Minutes after showtime. Enter 0 to close at the start or a negative number to close earlier.</p><div class="sp-fields">${hallNumber('onlineMinutes', 'Online (min)', r.onlineMinutes ?? 10, -120, 120)}${hallNumber('counterMinutes', 'Counter (min)', r.counterMinutes ?? 15, -120, 120)}</div>`;
   const slotOf = (s) => ({
+    ...cutoffs(s),
     film: s.film_id,
     hall: rooms.find((h) => hallFamily(h) === family(s.hall_id))?.id,
     date: s.show_date,
@@ -614,7 +621,7 @@ ${editing ? '' : `<div class="hs-actions">${btn('time', '＋ Add time')}${btn('t
 <section data-part="2">
 ${selectField('pricing', 'Ticket prices', ['Hall prices', 'Custom', 'Weekend', 'Morning', 'Specific dates'], r.pricing || (r.fares ? 'Custom' : 'Hall prices'))}
 <div class="sp-rates">${field('specialDates', 'Special dates *', r.specialDates, 'placeholder="YYYY-MM-DD, YYYY-MM-DD"')}<div class="sp-amounts">${hallPrices(r.fares || room.prices)}</div></div>
-<details><summary>Sales window (optional)</summary><small>Colombo time · sales close by the start of each show.</small><div class="sp-fields">${field('open', 'Sales open', r.open ?? local(editing?.sale_open), 'type="datetime-local"')}${field('close', 'Sales close', r.close ?? (editing?.sale_close !== editing?.starts_at ? local(editing?.sale_close) : ''), 'type="datetime-local"')}</div></details>
+<details><summary>Sales window</summary>${cutoffFields(r)}<small>Optional Colombo times. Sales close at the earlier of the cutoff and the closing date below.</small><div class="sp-fields">${field('open', 'Sales open', r.open ?? local(editing?.sale_open), 'type="datetime-local"')}${field('close', 'Sales close', r.close ?? (editing?.sale_close !== editing?.starts_at ? local(editing?.sale_close) : ''), 'type="datetime-local"')}</div></details>
 ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'checked' : ''}> Start with sales paused</label>`}</section>`;
       list.append(el);
       const input = (k) => get(el, k);
@@ -767,6 +774,8 @@ ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'chec
           (!specials.length || specials.some((d) => !validDate(d) || !days.includes(d)))
         )
           fail(input('specialDates'), 'Enter scheduled dates for special prices (YYYY-MM-DD).');
+        for (const key of ['onlineMinutes', 'counterMinutes'])
+          if (!input(key).validity.valid) fail(input(key), 'Use whole minutes from −120 to 120.');
         const opened = v.open && Date.parse(v.open + ':00+05:30'),
           closed = v.close && Date.parse(v.close + ':00+05:30');
         if (input('open').validity.badInput)
@@ -806,6 +815,12 @@ ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'chec
                 );
               continue;
             }
+            for (const key of ['onlineMinutes', 'counterMinutes'])
+              if (from + Number(v[key]) * 60000 <= Math.max(Date.now(), opened || 0))
+                fail(
+                  input(key),
+                  'Sales would already be closed for ' + d + ' at ' + clock(t) + '.',
+                );
             if (opened && opened >= from)
               fail(input('open'), 'Open sales before ' + d + ' at ' + clock(t) + '.');
             const other = all.find(
@@ -844,6 +859,8 @@ ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'chec
               format: v.format,
               ...(!editing ? { paused: v.paused } : {}),
               ...(opened ? { open: v.open + ':00+05:30' } : {}),
+              onlineMinutes: +v.onlineMinutes,
+              counterMinutes: +v.counterMinutes,
               ...(closed ? { close: v.close + ':00+05:30' } : {}),
               ...(custom ? { fares: v.fares } : {}),
             });
@@ -905,7 +922,7 @@ ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'chec
         if (released && s.date < released)
           warnings.push(f.title + ' starts before release on ' + f.released + '.');
         lines.push(
-          `<article><strong>${esc(f.title)} · ${esc(room.name)}</strong><small>${s.date} · ${clock(s.time)} – ${when(hallMinutes(s.time) + s.duration)} including cleanup</small><small>${esc([s.format, s.audio, s.subtitles && s.subtitles + ' subtitles', s.fares ? 'Custom prices' : 'Hall prices', (s.paused || editing?.paused) && 'Sales paused'].filter(Boolean).join(' · '))}</small></article>`,
+          `<article><strong>${esc(f.title)} · ${esc(room.name)}</strong><small>${s.date} · ${clock(s.time)} – ${when(hallMinutes(s.time) + s.duration)} including cleanup</small><small>${esc([s.format, s.audio, s.subtitles && s.subtitles + ' subtitles', s.fares ? 'Custom prices' : 'Hall prices', 'Online ' + s.onlineMinutes + ' min / counter ' + s.counterMinutes + ' min from start', s.close && 'Hard stop ' + s.close.slice(0, 16).replace('T', ' '), (s.paused || editing?.paused) && 'Sales paused'].filter(Boolean).join(' · '))}</small></article>`,
         );
       }
       return {
@@ -1040,7 +1057,7 @@ ${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'chec
     const pane = modal(
       s.film,
       `<div class="hs-line"><strong>${esc(s.hall)} · ${s.show_date} · ${esc(s.time_label)}</strong><span>${esc([s.audio, s.subtitles, s.format, state(s)].filter(Boolean).join(' · '))}</span></div>
-<div class="hs-actions">${future(s) && !s.history ? btn('edit', 'Edit show') : ''}${btn('duplicate', 'Duplicate')}${future(s) ? btn('pause', s.paused ? 'Resume sales' : 'Pause sales') + btn('cancel', 'Cancel show') + btn('rates', 'Set prices') + btn('wait', 'Waitlist') : ''}</div>
+<div class="hs-actions">${future(s) && !s.history ? btn('edit', 'Edit show') : ''}${btn('duplicate', 'Duplicate')}${future(s) ? btn('pause', s.paused ? 'Resume sales' : 'Pause sales') + btn('cancel', 'Cancel show') + btn('window', 'Sales cutoffs') + btn('rates', 'Set prices') + btn('wait', 'Waitlist') : ''}</div>
 <div class="sp-impact"></div><div class="sp-live">Loading seats…</div>`,
     );
     const live = pane.querySelector('.sp-live'),
@@ -1138,6 +1155,23 @@ ${bookings
         )
       )
         save({ ...version(s), action: 'finish', task: b.dataset.task }, null, s.id);
+      if (a === 'window') {
+        impact.innerHTML = `<form><h3>Sales cutoffs</h3>${cutoffFields(cutoffs(s))}<p>Saving replaces any previous closing date for this show. Existing tickets stay valid.</p>${submitButton('Save cutoffs')}</form>`;
+        impact.querySelector('form').onsubmit = (e) => {
+          e.preventDefault();
+          const data = new FormData(e.target);
+          save(
+            {
+              ...version(s),
+              action: 'window',
+              onlineMinutes: Number(data.get('onlineMinutes')),
+              counterMinutes: Number(data.get('counterMinutes')),
+            },
+            null,
+            s.id,
+          );
+        };
+      }
       if (a === 'rates') {
         impact.innerHTML = `<form><h3>New tickets only · LKR</h3>${hallPrices(s.fares || hall(s.hall_id).prices)}${submitButton('Apply prices')}${btn('reset', 'Use hall prices')}</form>`;
         impact.querySelector('form').onsubmit = (e) => {

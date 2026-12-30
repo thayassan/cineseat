@@ -28,6 +28,20 @@ module.exports = async (ctx) => {
       .eq('organization_id', cfg.organizationId);
     return ok(res, { films: error || (!data?.length && !cfg.prod) ? films.list() : data || [] });
   }
+  const filmArt = /^GET \/api\/film-art\/([a-f0-9-]{36})$/.exec(route);
+  if (filmArt && cfg.organizationId) {
+    const params = { p_org: cfg.organizationId, asset: filmArt[1] };
+    let { data } = await ctx.supabase.db.rpc('film_art', params);
+    const token = require('../middleware/auth').tokenOf(req);
+    if (!data && token) ({ data } = await ctx.supabase.client(token).rpc('film_art', params));
+    if (!data) throw new HttpError(404, 'Image unavailable.');
+    res.writeHead(200, {
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.end(Buffer.from(data, 'base64'));
+  }
   const artwork = /^GET \/api\/banners\/([a-f0-9-]{36})\/(desktop|mobile)$/.exec(route);
   if (artwork && cfg.organizationId) {
     const { data, error } = await ctx.supabase.db.rpc('active_banners', {
@@ -47,7 +61,10 @@ module.exports = async (ctx) => {
     const org = cfg.organizationId;
     if (!org) throw new HttpError(503, 'Configure the default cinema.');
     let fq = ctx.supabase.db.from('films').select('*').eq('hidden', false).eq('active', true),
-      hq = ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active', true),
+      hq = ctx.supabase.db
+        .from('halls')
+        .select('id,name,rows,prices,cinema_name')
+        .eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
         .select('id,film_id,hall_id,show_date,time_label,audio,subtitles,format')

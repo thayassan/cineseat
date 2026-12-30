@@ -93,3 +93,28 @@ test('TMDB films stay private until published and retain staff edits', async (t)
   assert.equal(row.meta, '2021 • Tamil • Drama, Adventure • 104 min');
   assert.equal(row.director, film.director);
 });
+test('film uploads follow publication and cinema access', async (t) => {
+  const { org, other, users, rpc, root } = await fixture(t);
+  const payload = {
+    title: 'Sky',
+    genre: 'Adventure',
+    language: 'English',
+    runtime: 85,
+    publication: 'draft',
+    action: 'save',
+  };
+  const image = 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+  const save = (args, user = users[1]) => rpc(user, 'save_film_art', 'film', args);
+  await assert.rejects(save(payload, users[2]), /Access denied/);
+  const { id } = await save({ ...payload, poster_upload: image });
+  const poster = (await root.query('select poster from films where id=$1', [id])).rows[0].poster;
+  const get = async (c, o = org) =>
+    (await c.query('select film_art($1,$2) bytes', [o, poster.split('/').pop()])).rows[0].bytes;
+  assert.equal(await get(users[1]), image);
+  await assert.rejects(get(users[3]), /Access denied/);
+  assert.equal(await get(users[1], other), null);
+  await save({ ...payload, id, poster, publication: 'published' });
+  assert.equal(await get(users[3]), image);
+  await save({ ...payload, id, poster: '' });
+  assert.equal(await get(users[1]), null);
+});

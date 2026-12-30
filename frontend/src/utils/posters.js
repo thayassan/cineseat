@@ -21,9 +21,12 @@ const catalogueMedia = {
   king: ['King', 'tInyP783MTHruydmJMSo7mfag1U', 'mCeqj456ZX9ylpdgOfUAdffF8xM', '6AEju7_sZxg'],
 };
 function filmMedia(f, index) {
+  const resolve = (url) => (url?.startsWith('/api/film-art/') ? API + url : url);
+  f = { ...f, image: resolve(f.image), poster: resolve(f.poster) };
   const record = catalogueMedia[f.id];
   const [, wide, poster, trailer] = record?.[0] === f.title ? record : [];
-  const tmdb = (size, key) => (key ? 'https://image.tmdb.org/t/p/' + size + '/' + key + '.jpg' : '');
+  const tmdb = (size, key) =>
+    key ? 'https://image.tmdb.org/t/p/' + size + '/' + key + '.jpg' : '';
   const image = f.image || tmdb('w1280', wide);
   const fallback = '/src/art/scene-' + (index % 3) + '.svg';
   return {

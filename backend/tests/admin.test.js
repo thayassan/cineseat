@@ -112,3 +112,10 @@ test('movie lookup requires management access and a valid query', async () => {
     status: 400,
   });
 });
+test('TMDB feeds reject unknown and mixed query parameters', async () => {
+  for (const query of ['feed=other', 'feed=popular&q=du', 'feed=trending&id=20']) {
+    await assert.rejects(admin(staffRequest('/api/admin/tmdb?' + query, null, 'manager')), {
+      status: 400,
+    });
+  }
+});

@@ -67,7 +67,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     if (request.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
     if (path === '/api/admin/tmdb') {
       const posters = ['a', 'b'].map((x) => 'https://image.tmdb.org/t/p/w500/' + x + '.jpg');
-      const data = url.searchParams.has('q')
+      const data = !url.searchParams.has('id')
         ? { items: [{ id: 42, title: 'Island Lights', year: '2025', language: 'Tamil' }] }
         : {
             film: {
@@ -288,6 +288,23 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       if (part === 'films') {
         if (process.env.STAFF_PREVIEW)
           await page.screenshot({ path: process.env.STAFF_PREVIEW + '/films-' + width + '.png' });
+        for (const label of ['Discover', 'Trending', 'Upcoming']) {
+          await button(label).click();
+          await page.locator('.fs-shelf [data-import]').first().waitFor();
+          await check();
+        }
+        const search = page.getByRole('combobox', { name: 'Search library and TMDB' });
+        await search.fill('Island');
+        await page.locator('#fs-results [data-import]').click();
+        await button('Poster 1').waitFor();
+        assert.equal(await field('title').inputValue(), 'Island Lights');
+        await field('runtime').fill('121');
+        await button('Refresh from TMDB').click();
+        await button('Apply selected').click();
+        assert.equal(await field('runtime').inputValue(), '121');
+        await button('Close editor').click();
+        await search.fill('');
+        await search.press('Escape');
         await page.locator('#new-film').click();
         await field('title').fill('Island');
         await page.getByRole('option', { name: /Island Lights/ }).waitFor();
@@ -304,9 +321,18 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
           await page.screenshot({ path: process.env.STAFF_PREVIEW + '/editor-' + width + '.png' });
         if (width === 390) await button('Close editor').click();
         else {
+          await page.getByText('Upload custom artwork').click();
+          await page.locator('[data-slot=image]').setInputFiles({
+            name: 'backdrop.png',
+            mimeType: 'image/png',
+            buffer: await page.screenshot(),
+          });
+          await page.locator('.fs-wide img').waitFor();
           await button('Save draft').click();
           await page.getByText('Changes saved.').waitFor();
-          await button('Edit Island Lights').click();
+          await search.fill('Island');
+          await page.locator('#fs-results [data-local]').click();
+          assert.match(await field('image').inputValue(), /^\/api\/film-art\//);
           assert.equal(await field('runtime').inputValue(), '111');
           await button('Close editor').click();
         }

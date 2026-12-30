@@ -31,13 +31,13 @@ const routes = {
     'save_banner',
     'id enabled starts ends priority seconds desktop mobile',
   ],
-  'GET tmdb': [management, 'tmdb', 'lookup', 'q id'],
+  'GET tmdb': [management, 'tmdb', 'lookup', 'q id feed'],
   'GET films': [management, 'manage_cinema', 'films'],
   'POST films': [
     management,
     'manage_cinema',
     'film',
-    'action id title genre language runtime about poster image tmdb_id original_title director cast released trailer certificate publication',
+    'action id title genre language runtime about poster image tmdb_id original_title director cast released trailer certificate publication poster_upload image_upload',
   ],
   'GET halls': [management, 'manage_cinema', 'halls'],
   'POST halls': [management, 'manage_cinema', 'hall', 'action id name rows'],
@@ -80,8 +80,8 @@ async function guard(ctx, roles, op) {
 function validate(op, args, fields) {
   if (Object.keys(args).some((key) => !fields.split(' ').includes(key)))
     throw new HttpError(400, 'Unsupported field.');
-  if (op === 'save_banner') {
-    for (const side of ['desktop', 'mobile']) {
+  if (op === 'save_banner' || op === 'film') {
+    for (const side of op === 'film' ? ['poster_upload', 'image_upload'] : ['desktop', 'mobile']) {
       const value = args[side];
       if (value === undefined || value === '') continue;
       const image = typeof value === 'string' && Buffer.from(value, 'base64');
@@ -91,7 +91,7 @@ function validate(op, args, fields) {
         image.toString('ascii', 8, 12) !== 'WEBP' ||
         image.readUInt32LE(4) !== image.length - 8
       )
-        throw new HttpError(400, 'Use a valid WebP banner.');
+        throw new HttpError(400, 'Use valid WebP artwork.');
     }
   }
   if (op === 'bookings')
@@ -125,14 +125,18 @@ module.exports = async (ctx) => {
   const args =
     req.method === 'GET'
       ? Object.fromEntries(url.searchParams)
-      : await readJson(req, op === 'save_banner' ? 705000 : op === 'film' ? 16000 : 5000);
+      : await readJson(req, op === 'save_banner' ? 705000 : op === 'film' ? 720000 : 5000);
   validate(op, args, fields);
   if (fn === 'tmdb') {
-    const { q, id } = args;
-    if (!(
-      (id === undefined && q?.trim().length >= 2 && q.length <= 120) ||
-      (q === undefined && /^[1-9][0-9]{0,9}$/.test(id))
-    ))
+    const { q, id, feed } = args;
+    if (
+      Object.keys(args).length !== 1 ||
+      !(
+        require('../services/tmdb').feeds.includes(feed) ||
+        (id === undefined && q?.trim().length >= 2 && q.length <= 120) ||
+        (q === undefined && /^[1-9][0-9]{0,9}$/.test(id))
+      )
+    )
       throw new HttpError(400, 'Enter a film title or movie ID.');
     ctx.limit(ctx.cfg, req, 'movie-lookup', 90, 60000);
     try {
@@ -158,7 +162,10 @@ module.exports = async (ctx) => {
       throw new HttpError(503, 'Could not prepare this email account. Check the Auth directory.');
     }
   }
-  const { data, error } = await client.rpc(fn, { p_org: org, op, args });
+  const { data, error } = await client.rpc(
+    op === 'film' && args.action === 'save' ? 'save_film_art' : fn,
+    { p_org: org, op, args },
+  );
   if (error) {
     if (error.code === '42501') throw new HttpError(403, 'Access denied.');
     if (['P0001', '23505', '23P01'].includes(error.code))

@@ -60,24 +60,42 @@ const languageOf = (m) =>
 function artwork(path, size = 'w500') {
   return /^\/[\w-]+\.(jpg|png|webp)$/i.test(path) ? IMG + size + path : '';
 }
-module.exports.lookup = async (key, { q, id }) => {
+const feeds = {
+  trending: '/trending/movie/week',
+  popular: '/movie/popular',
+  tamil: '/discover/movie?sort_by=popularity.desc&with_original_language=ta&include_adult=false',
+  upcoming: '/discover/movie?include_adult=false&sort_by=popularity.desc',
+};
+module.exports.feeds = Object.keys(feeds);
+module.exports.lookup = async (key, { q, id, feed }) => {
   if (!id) {
-    const { results } = await get(
-      '/search/movie?include_adult=false&query=' + encodeURIComponent(q.trim()),
-      key,
+    const start = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 120 * 86400000).toISOString().slice(0, 10);
+    const path =
+      feed === 'upcoming'
+        ? feeds.upcoming + '&primary_release_date.gte=' + start + '&primary_release_date.lte=' + end
+        : feed
+          ? feeds[feed]
+          : '/search/movie?include_adult=false&query=' + encodeURIComponent(q.trim());
+    const { results } = await get(path, key);
+
+    const movies = results.filter(
+      (m) =>
+        !m.adult &&
+        m.title &&
+        (feed !== 'upcoming' || (m.release_date >= start && m.release_date <= end)),
     );
+    if (feed === 'upcoming') movies.sort((a, b) => a.release_date.localeCompare(b.release_date));
     return {
-      items: results
-        .filter((m) => !m.adult)
-        .slice(0, 8)
-        .map((m) => ({
-          id: m.id,
-          title: m.title,
-          original: m.original_title,
-          language: languageOf(m),
-          year: m.release_date?.slice(0, 4),
-          poster: artwork(m.poster_path, 'w92'),
-        })),
+      items: movies.slice(0, feed ? 16 : 8).map((m) => ({
+        id: m.id,
+        title: m.title,
+        original: m.original_title,
+        language: languageOf(m),
+        year: m.release_date?.slice(0, 4),
+        released: m.release_date,
+        poster: artwork(m.poster_path, feed ? 'w342' : 'w92'),
+      })),
     };
   }
   const m = await get('/movie/' + id + '?append_to_response=credits,videos,images', key);

@@ -411,7 +411,36 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await button('＋ Schedule movies').click();
   await field('film').selectOption({ label: 'Test matinee' });
   await field('hall').selectOption({ label: 'Studio 2' });
+  assert.equal(await field('audio').inputValue(), 'English');
+  await field('audio').fill('');
+  await button('Review schedule').click();
+  assert.ok(
+    await field('audio').evaluate(
+      (x) => x === document.activeElement && x.getAttribute('aria-invalid') === 'true',
+    ),
+  );
+  await field('audio').fill('English');
+  await button('Continue').click();
+  assert.equal(await field('minutes').inputValue(), '90');
+  await field('time').fill('');
+  await field('minutes').fill('');
+  await button('Review schedule').click();
+  assert.equal(await page.locator('.sw-problems button').count(), 2);
+  await page.locator('.sw-problems button').filter({ hasText: 'start time' }).click();
+  assert.ok(await field('time').evaluate((x) => x === document.activeElement));
+  await field('minutes').fill('90');
+  assert.ok(await page.locator('.sw-time [data-do=suggest]').isEnabled());
+  await page.locator('.sw-time [data-do=suggest]').click();
+  assert.ok(await field('time').inputValue());
   await field('time').fill('19:00');
+  if (process.env.SHOW_PREVIEW) await page.screenshot({ path: '/tmp/sw-time.png' });
+  await button('Continue').click();
+  await field('pricing').selectOption('Custom');
+  await field('Sadult').fill('');
+  await button('Review schedule').click();
+  assert.ok(await field('Sadult').evaluate((x) => x === document.activeElement));
+  await field('pricing').selectOption('Hall prices');
+  assert.equal(await page.locator('.sw-problems button').count(), 0);
   if (process.env.SHOW_PREVIEW) {
     await page.waitForTimeout(500);
     await page.screenshot({ path: '/tmp/sp-desktop.png' });
@@ -424,6 +453,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await matinee.click();
   await page.locator('.sp-seat').first().waitFor();
   await button('Edit show').click();
+  await button('Continue').click();
   await field('time').fill('18:30');
   await button('Review schedule').click();
   await button('Save changes').click();
@@ -441,9 +471,33 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await button('＋ Schedule movies').click();
   await field('film').selectOption({ label: 'Test matinee' });
   await field('hall').selectOption({ label: 'Large Hall' });
-  await field('time').fill('11:00');
+
   await button('＋ Add another movie or hall').click();
   await page.locator('dialog [name=hall]').nth(1).selectOption({ label: 'Small Hall' });
+  await button('Continue').click();
+  const tomorrow = await field('date').inputValue();
+  const todayInColombo = new Date(Date.parse(tomorrow) - 86400000).toISOString().slice(0, 10);
+  await field('date').fill(todayInColombo);
+  await field('time').fill('00:00');
+  await button('Review schedule').click();
+  assert.ok(
+    await field('time').evaluate(
+      (x) =>
+        x === document.activeElement &&
+        x.getBoundingClientRect().top > 50 &&
+        x.getBoundingClientRect().bottom < innerHeight - 80,
+    ),
+  );
+  await page.locator('.sw-error').filter({ hasText: 'has passed' }).first().waitFor();
+  if (process.env.SHOW_PREVIEW) await page.screenshot({ path: '/tmp/sw-error.png' });
+  await field('skip').check();
+  await button('Review schedule').click();
+  await page.getByText(/Excluded 1 expired/).waitFor();
+  await button('Back').click();
+  await button('Back').click();
+  await field('date').fill(tomorrow);
+  await field('time').fill('11:00');
+  await page.locator('dialog [name=time]').nth(1).fill('10:00');
   await button('Review schedule').click();
   await button('Publish 2 shows').click();
   await page.locator('.sp-card').filter({ hasText: '11:00' }).first().waitFor();

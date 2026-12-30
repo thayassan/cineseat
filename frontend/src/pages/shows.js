@@ -124,6 +124,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
   }
   function modal(title, body) {
     viewId++;
+    dialog.canLeave = null;
     dialog.innerHTML = `<div class="hs-header"><h3 id="sp-title">${esc(title)}</h3>${btn('close', 'Close')}</div><div class="sp-body">${body}</div><p class="hs-error" role="status"></p>`;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
@@ -139,7 +140,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     }
   };
   dialog.oncancel = (e) => {
-    if (busy) e.preventDefault();
+    if (busy || dialog.canLeave?.() === false) e.preventDefault();
   };
   async function refresh() {
     const r = await adminApi('shows');
@@ -213,6 +214,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     const b = e.target.closest('button');
     if (!b || busy) return;
     if (b.dataset.do === 'close') {
+      if (dialog.canLeave?.() === false) return;
       dialog.close();
       return;
     }
@@ -246,7 +248,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
         )
       )
         return error('A draft movie or hall is no longer available. Create a new schedule.');
-      planner(saved);
+      planner(saved, null, true);
     }
     if (a === 'print') window.print();
     if (a === 'export') {
@@ -295,192 +297,540 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     }
   }, 15000);
 
-  function planner(rows, editing) {
+  function planner(rows, editing, resuming = false) {
     if (!films.length || !rooms.length) return error('Publish a film and open a hall first.');
+    const titles = ['Movie & hall', 'Showtimes', 'Pricing', 'Review'];
     const pane = modal(
       editing ? 'Edit screening' : 'Schedule movies',
-      `<form><div class="sp-rows"></div>
-${editing ? '' : btn('add', '＋ Add another movie or hall')}
-<div class="sp-review"></div><div class="hs-bottom">${editing ? '' : btn('keep', 'Save draft on device')}<button class="play" type="submit">Review schedule</button></div></form>`,
+      `<form class="sw" novalidate>
+<div class="sw-nav">${titles.map((t, i) => btn('step', `<b>${i + 1}</b> ${t}`, `data-index="${i}"`)).join('')}</div>
+<div class="hs-line"><small class="sw-clock"></small><small>* Required</small></div>
+<div class="sw-problems" role="status" hidden></div>
+${editing?.series ? `<section data-part="0">${selectField('scope', 'Apply changes to', ['This screening', 'This and following', 'All eligible dates'])}<small>Series changes apply to unbooked future dates for this film, hall and start time.</small></section>` : ''}
+<div class="sp-rows"></div>${editing ? '' : btn('add', '＋ Add another movie or hall', 'data-part="0"')}
+<div class="sp-review" data-part="3"></div>
+<div class="hs-bottom"><div class="hs-actions">${editing ? '' : btn('keep', 'Save draft')}${btn('back', 'Back')}</div>
+<div class="hs-actions">${btn('review', 'Review schedule')}<button type="submit" class="play">Continue</button></div></div>
+</form>`,
     );
-    if (editing?.series)
-      pane
-        .querySelector('form')
-        .insertAdjacentHTML(
-          'afterbegin',
-          selectField('scope', 'Apply changes to', [
-            'This screening',
-            'This and following',
-            'All eligible dates',
-          ]) +
-            '<small>Series edits apply to unbooked future shows of this film at the same time in this hall. Each retains its date.</small>',
-        );
     const form = pane.querySelector('form'),
       list = form.querySelector('.sp-rows'),
+      summary = form.querySelector('.sw-problems'),
       review = form.querySelector('.sp-review'),
-      publish = form.querySelector('[type=submit]');
-    let pending;
-    const clear = () => {
-      pending = null;
-      review.innerHTML = '';
-      publish.textContent = 'Review schedule';
-      error('');
-    };
+      submit = form.querySelector('[type=submit]');
+    const elements = () => [...list.children],
+      get = (el, k) => el.querySelector('[name="' + k + '"]'),
+      action = (k) => form.querySelector('[data-do="' + k + '"]');
     const local = (t) => (t ? new Date(Date.parse(t) + 19800000).toISOString().slice(0, 16) : '');
-    const runtime = (id) => hallRuntime(films.find((f) => f.id === id) || {}) || 120;
-    function add(r = {}) {
-      const el = document.createElement('fieldset'),
-        film = r.film || films[0].id,
-        d = r.date || day();
-      const times = r.times || [r.time || '10:00'];
-      const timeInput = (t) =>
-        `<div class="hs-actions">${field('time', 'Start', t, 'type="time" required')}${editing ? '' : btn('minus', 'Remove time')}</div>`;
-      el.innerHTML = `<div class="sp-fields">${selectField(
-        'film',
-        'Movie',
-        films.map((f) => [f.id, f.title]),
-        film,
-      )}${selectField('hall', 'Hall', options, r.hall)}${field('date', 'First date', d, 'type="date" min="' + today + '" required')}
-${editing ? '' : field('end', 'Through', r.end || d, 'type="date" min="' + today + '" required')}</div>
-<div class="hs-actions sp-times">${times.map(timeInput).join('')}</div>
-${editing ? '' : btn('time', '＋ Add time') + `<details ${r.days?.length < 7 ? 'open' : ''}><summary>Repeat days & exceptions</summary><div class="hs-actions">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x, i) => `<label><input type="checkbox" name="weekday" value="${i}" ${!r.days || r.days.includes(i) ? 'checked' : ''}> ${x}</label>`).join('')}</div>${field('exclude', 'Skip dates', r.exclude || '', 'placeholder="YYYY-MM-DD, YYYY-MM-DD"')}</details>`}
-<div class="sp-fields">${hallNumber('minutes', 'Film minutes', r.minutes ?? (r.duration || runtime(film)), 1, 720)}${hallNumber('trailers', 'Trailers', r.trailers ?? (r.duration ? 0 : 10), 0, 120)}${hallNumber('interval', 'Interval', r.interval ?? 0, 0, 120)}${hallNumber('clean', 'Cleanup', r.clean ?? (r.duration ? 0 : 20), 0, 120)}</div>
-<div class="sp-fields">${selectField('format', 'Format', ['2D', '3D', 'IMAX', '4DX'], r.format)}${field('audio', 'Audio', r.audio, 'maxlength="40"')}${field('subtitles', 'Subtitles', r.subtitles, 'maxlength="40"')}</div>
-<details><summary>Sales window & pricing</summary><small>Colombo time. Sales close by the start of each screening.</small>
-<div class="sp-fields">${field('open', 'Sales open', r.open ?? local(editing?.sale_open), 'type="datetime-local"')}${field('close', 'Sales close', r.close ?? (editing?.sale_close !== editing?.starts_at ? local(editing?.sale_close) : ''), 'type="datetime-local"')}</div>
-${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'checked' : ''}> Reserve hall for a private screening or start with sales paused</label>`}
-${selectField('pricing', 'Pricing', ['Hall prices', 'Custom', 'Weekend', 'Morning', 'Specific dates'], r.pricing || (r.fares ? 'Custom' : 'Hall prices'))}<div class="sp-rates">${field('specialDates', 'Special price dates', r.specialDates || '', 'placeholder="YYYY-MM-DD, YYYY-MM-DD"')}<div class="sp-amounts">${hallPrices(r.fares || hall(r.hall)?.prices || rooms[0].prices)}</div></div></details>
-${editing ? '' : btn('remove', 'Remove movie')}</fieldset>`;
-      list.append(el);
-      const get = (k) => el.querySelector('[name="' + k + '"]');
-      get('film').onchange = () => {
-        get('minutes').value = runtime(get('film').value);
-      };
-      get('hall').onchange = () => {
-        if (get('pricing').value === 'Hall prices')
-          el.querySelector('.sp-amounts').innerHTML = hallPrices(hall(get('hall').value).prices);
-      };
-      const rates = () => {
-        get('specialDates').parentElement.hidden = get('pricing').value !== 'Specific dates';
-        el.querySelector('.sp-rates').hidden = get('pricing').value === 'Hall prices';
-      };
-      get('pricing').oninput = rates;
-      rates();
-      get('date').onchange = () => {
-        if (!editing && get('end').value < get('date').value) get('end').value = get('date').value;
-      };
-      el.onclick = (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        clear();
-        if (b.dataset.do === 'time')
-          el.querySelector('.sp-times').insertAdjacentHTML('beforeend', timeInput(''));
-        if (b.dataset.do === 'minus' && el.querySelectorAll('[name=time]').length > 1)
-          b.parentElement.remove();
-        if (b.dataset.do === 'remove' && list.children.length > 1) el.remove();
-      };
+    const stamp = (d, t) => Date.parse(d + 'T' + t + ':00+05:30');
+    const clock = (t) => {
+      const [h, m] = t.split(':');
+      return (+h % 12 || 12) + ':' + m + (+h >= 12 ? ' PM' : ' AM');
+    };
+    const when = (n) => clock(hallTime(n)) + (n >= 1440 ? ' (+1 day)' : '');
+    const movie = (id) => ({
+      ...C.films.find((f) => f.id === id),
+      ...films.find((f) => f.id === id),
+    });
+    const language = (f) => part(f, 1).trim();
+    const langs = [
+      ...new Set(
+        [
+          'English',
+          'Tamil',
+          'Sinhala',
+          'Hindi',
+          'Telugu',
+          'Malayalam',
+          'Kannada',
+          'French',
+          'Korean',
+          'Japanese',
+          'Mandarin',
+          'Spanish',
+          ...C.films.map(language),
+        ].filter(Boolean),
+      ),
+    ];
+    const audioOptions = langs.map((x) => `<option value="${esc(x)}"></option>`).join('');
+    form.insertAdjacentHTML(
+      'beforeend',
+      `<datalist id="sw-lang">${audioOptions}</datalist><datalist id="sw-sub"><option value="No subtitles"></option>${audioOptions}</datalist>`,
+    );
+    let step = 0,
+      pending,
+      dirty = false,
+      checking = false,
+      serial = 0,
+      issues = [],
+      draftWritten = resuming;
+    const updateClock = () => {
+      form.querySelector('.sw-clock').textContent =
+        'Colombo · ' + C.today() + ' · ' + clock(local(new Date().toISOString()).slice(11));
+    };
+    updateClock();
+    const tick = setInterval(() => {
+      if (!pane.isConnected || !dialog.open) return clearInterval(tick);
+      updateClock();
+      if (step === 1) preview();
+    }, 30000);
+    dialog.canLeave = () =>
+      !dirty ||
+      confirm(
+        editing
+          ? 'Discard unsaved changes?'
+          : 'Close this schedule? Your draft stays on this device.',
+      );
+    function show(i) {
+      step = i;
+      form.querySelectorAll('[data-part]').forEach((x) => (x.hidden = +x.dataset.part !== i));
+      list.hidden = i === 3;
+      form
+        .querySelectorAll('[data-do=step]')
+        .forEach((b, j) => b.setAttribute('aria-current', j === i ? 'step' : 'false'));
+      action('back').hidden = i === 0;
+      action('review').hidden = i >= 2;
+      submit.textContent =
+        i < 2
+          ? 'Continue'
+          : i === 2
+            ? 'Review schedule'
+            : editing
+              ? 'Save changes'
+              : pending.length === 1
+                ? 'Schedule show'
+                : 'Publish ' + pending.length + ' shows';
+      dialog.scrollTop = 0;
+      if (i === 1) preview();
     }
-    rows.forEach(add);
     function values() {
-      return [...list.children].map((el) => {
+      return elements().map((el) => {
         const v = Object.fromEntries(
           [...el.querySelectorAll('input,select')].map((x) => [x.name, x.value]),
         );
         return {
           ...v,
-          paused: !!el.querySelector('[name=paused]')?.checked,
+          paused: !!get(el, 'paused')?.checked,
+          skip: !!get(el, 'skip')?.checked,
           fares: hallRates(v),
           times: [...el.querySelectorAll('[name=time]')].map((x) => x.value),
           days: [...el.querySelectorAll('[name=weekday]:checked')].map((x) => +x.value),
         };
       });
     }
-    form.oninput = clear;
-    form.onclick = (e) => {
-      const act = e.target.closest('button')?.dataset.do;
-      if (act === 'add') {
-        clear();
-        add({ date: values()[0].date });
-      }
-      if (act === 'keep') {
-        if (!form.reportValidity()) return;
+    function draft() {
+      if (editing) return;
+      try {
         localStorage.setItem(draftKey, JSON.stringify(values()));
         find('[data-do=draft]').hidden = false;
-        error('Draft saved on this device.');
+        draftWritten = true;
+        action('keep').textContent = 'Draft saved';
+      } catch {
+        action('keep').textContent = 'Save draft';
+        error('Device storage unavailable. Keep this window open.');
       }
+    }
+    const minutes = (v) => +v.minutes + +v.trailers + +v.interval + +v.clean;
+    const timesOf = (el) => [...el.querySelectorAll('[name=time]')];
+    const dates = (v) => {
+      if (!v.date || (!editing && !v.end) || (v.end && v.end > hallDay(v.date, 365))) return [];
+      const skip = (v.exclude || '').split(',').map((x) => x.trim()),
+        out = [];
+      for (let d = v.date; d <= (v.end || v.date); d = hallDay(d, 1)) {
+        if (editing || (v.days.includes(new Date(d).getUTCDay()) && !skip.includes(d))) out.push(d);
+      }
+      return out;
     };
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      if (pending) {
-        const args =
-          editing && pending[0].id
-            ? { action: 'series', slots: pending }
-            : editing
-              ? { ...pending[0], ...version(editing), action: 'edit' }
-              : { action: 'plan', slots: pending };
-        await save(args, pending[0].date);
-        return;
+    const events = () =>
+      items
+        .filter((x) => x.active && !x.cancelled && x.id !== editing?.id)
+        .map((x) => ({
+          family: family(x.hall_id),
+          from: start(x),
+          to: start(x) + hallDuration(x) * 60000,
+          title: x.film,
+        }));
+    const supports = (room, fmt) =>
+      room && (!room.specs?.formats || room.specs.formats.includes(fmt));
+    function suggest(v, days, all, field, base) {
+      if (
+        !days.length ||
+        !v.hall ||
+        !minutes(v) ||
+        days.some((d) => !supports(roomAt(v.hall, d), v.format))
+      )
+        return '';
+      const relevant = all.filter((x) => x.family === family(v.hall) && x.field !== field);
+      let min = base;
+      if (days[0] === C.today())
+        min = Math.max(
+          min,
+          Math.ceil(((Date.now() - stamp(days[0], '00:00')) / 60000 + 1) / 15) * 15,
+        );
+      while (min < 1440) {
+        let next = min;
+        for (const d of days) {
+          const from = stamp(d, hallTime(min));
+          for (const x of relevant)
+            if (x.from < from + minutes(v) * 60000 && x.to > from)
+              next = Math.max(next, min + Math.ceil((x.to - from) / 60000));
+        }
+        if (next === min) return hallTime(min);
+        min = next;
       }
+      return '';
+    }
+    function preview() {
+      const all = events(),
+        vs = values();
+      const parts = vs.map((v, i) => ({ v, el: elements()[i], days: dates(v) }));
+      for (const { v, el, days } of parts) {
+        for (const field of timesOf(el))
+          if (field.value)
+            for (const d of days) {
+              const from = stamp(d, field.value);
+              all.push({
+                family: family(v.hall),
+                from,
+                to: from + minutes(v) * 60000,
+                field,
+                title: movie(v.film).title,
+              });
+            }
+      }
+      for (const { v, el, days } of parts) {
+        const fields = timesOf(el);
+        for (const field of fields) {
+          const box = field.closest('.sw-time'),
+            t = field.value,
+            len = minutes(v);
+          const past = days.filter((d) => t && stamp(d, t) <= Date.now());
+          const remaining = v.skip ? days.filter((d) => !past.includes(d)) : days;
+          const conflict = remaining.some((d) => {
+            const at = stamp(d, t);
+            return all.some(
+              (x) =>
+                x.family === family(v.hall) &&
+                x.field !== field &&
+                x.from < at + len * 60000 &&
+                x.to > at,
+            );
+          });
+          const ready =
+            +v.minutes > 0 &&
+            ['minutes', 'trailers', 'clean', 'interval'].every((k) => get(el, k).validity.valid);
+          const valid =
+            ready &&
+            t &&
+            remaining.length &&
+            len > 0 &&
+            len <= 720 &&
+            !conflict &&
+            (v.skip || !past.length) &&
+            remaining.every((d) => supports(roomAt(v.hall, d), v.format));
+          const next = ready
+            ? suggest(v, remaining, all, field, t ? hallMinutes(t) + (valid ? 15 : 0) : 0)
+            : '';
+          const alternative = box.querySelector('[data-do=alternate]');
+          const other =
+            ready &&
+            conflict &&
+            !past.length &&
+            rooms.find(
+              (h) =>
+                hallFamily(h) !== family(v.hall) &&
+                remaining.every((d) => {
+                  const at = stamp(d, t);
+                  return (
+                    supports(roomAt(h.id, d), v.format) &&
+                    !all.some(
+                      (x) => x.family === hallFamily(h) && x.from < at + len * 60000 && x.to > at,
+                    )
+                  );
+                }),
+            );
+          alternative.hidden = !other;
+          if (other) {
+            alternative.dataset.hall = other.id;
+            alternative.textContent = 'Move row to ' + other.name;
+          }
+
+          const use = box.querySelector('[data-do=suggest]');
+          use.hidden = !ready;
+          use.dataset.time = next;
+          use.disabled = !next;
+          use.textContent = next ? 'Use ' + clock(next) : 'No later slot';
+          const info = box.querySelector('small');
+          info.classList.toggle('sw-ok', !!valid);
+          info.textContent = !ready
+            ? 'Enter the film runtime and check durations to see availability.'
+            : (t && len
+                ? clock(t) +
+                  ' · Session ends ' +
+                  when(hallMinutes(t) + len - Number(v.clean)) +
+                  ' · Hall free ' +
+                  when(hallMinutes(t) + len) +
+                  ' · '
+                : '') +
+              (past.length && !v.skip
+                ? 'Past start on ' + past[0]
+                : conflict
+                  ? 'Hall conflict'
+                  : valid
+                    ? 'Available'
+                    : 'Check dates and time');
+          const remove = box.querySelector('[data-do=minus]');
+          if (remove) remove.hidden = fields.length === 1;
+        }
+      }
+    }
+    function add(r = {}) {
+      const el = document.createElement('fieldset'),
+        id = films.some((f) => f.id === r.film) ? r.film : films[0].id,
+        f = movie(id),
+        d = r.date || day(),
+        room = rooms.find((h) => h.id === r.hall) || rooms[0];
+      const timeInput = (t) =>
+        `<div class="sw-time"><div class="hs-actions">${field('time', 'Start *', t, 'type="time" required')}${btn('suggest', 'Next available')}${btn('alternate', 'Change hall', 'hidden')}${editing ? '' : btn('minus', 'Remove time')}</div><small></small></div>`;
+      const initial = r.times || [r.time || ''];
+      el.innerHTML = `<legend></legend>
+<section data-part="0"><div class="sp-fields">${selectField(
+        'film',
+        'Movie *',
+        films.map((f) => [f.id, f.title]),
+        id,
+      )}${selectField('hall', 'Hall *', options, room.id)}</div>
+<div class="sw-film"></div><div class="sp-fields">${selectField('format', 'Format *', ['2D', '3D', 'IMAX', '4DX'], r.format)}
+${field('audio', 'Audio language *', r.audio ?? language(f), 'required list="sw-lang" placeholder="Choose language" maxlength="40"')}
+${field('subtitles', 'Subtitles (optional)', r.subtitles, 'list="sw-sub" placeholder="No subtitles" maxlength="40"')}</div>
+${editing ? '' : btn('remove', 'Remove movie')}</section>
+<section data-part="1">
+<div class="sp-fields">${field('date', 'First date *', d, 'type="date" required min="' + today + '"')}
+${editing ? '' : field('end', 'Through *', r.end ?? d, 'type="date" required min="' + today + '"')}</div>
+${editing ? '' : `<details><summary>Repeat days & exceptions</summary><div class="hs-actions">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((name, i) => `<label><input name="weekday" type="checkbox" value="${i}" ${!r.days || r.days.includes(i) ? 'checked' : ''}> ${name}</label>`).join('')}</div>${field('exclude', 'Skip dates (optional)', r.exclude, 'placeholder="YYYY-MM-DD, YYYY-MM-DD"')}</details>`}
+<div class="sp-fields">${hallNumber('minutes', 'Film minutes *', r.minutes ?? (r.duration || hallRuntime(f) || ''), 1, 720)}${hallNumber('trailers', 'Trailers *', r.trailers ?? (r.duration ? 0 : 10), 0, 120)}${hallNumber('interval', 'Interval *', r.interval ?? 0, 0, 120)}${hallNumber('clean', 'Cleanup *', r.clean ?? (r.duration ? 0 : 20), 0, 120)}</div>
+<div class="sw-times">${initial.map(timeInput).join('')}</div>
+${editing ? '' : `<div class="hs-actions">${btn('time', '＋ Add time')}${btn('tomorrow-row', 'Start tomorrow')}</div><label><input type="checkbox" name="skip" ${r.skip ? 'checked' : ''}> Skip expired screenings and list them in review</label>`}</section>
+<section data-part="2">
+${selectField('pricing', 'Ticket prices', ['Hall prices', 'Custom', 'Weekend', 'Morning', 'Specific dates'], r.pricing || (r.fares ? 'Custom' : 'Hall prices'))}
+<div class="sp-rates">${field('specialDates', 'Special dates *', r.specialDates, 'placeholder="YYYY-MM-DD, YYYY-MM-DD"')}<div class="sp-amounts">${hallPrices(r.fares || room.prices)}</div></div>
+<details><summary>Sales window (optional)</summary><small>Colombo time · sales close by the start of each show.</small><div class="sp-fields">${field('open', 'Sales open', r.open ?? local(editing?.sale_open), 'type="datetime-local"')}${field('close', 'Sales close', r.close ?? (editing?.sale_close !== editing?.starts_at ? local(editing?.sale_close) : ''), 'type="datetime-local"')}</div></details>
+${editing ? '' : `<label><input type="checkbox" name="paused" ${r.paused ? 'checked' : ''}> Start with sales paused</label>`}</section>`;
+      list.append(el);
+      const input = (k) => get(el, k);
+      el.sync = (k) => {
+        const film = movie(input('film').value),
+          h = roomAt(input('hall').value, input('date').value) || hall(input('hall').value);
+        if (k === 'film') {
+          input('audio').value = language(film);
+          input('minutes').value = hallRuntime(film) || '';
+        }
+        if (!k || ['hall', 'film', 'date'].includes(k)) {
+          const formats = h.specs?.formats || ['2D', '3D', 'IMAX', '4DX'];
+          const fmt = input('format'),
+            last = fmt.value;
+          fmt.innerHTML = formats.map((x) => `<option>${esc(x)}</option>`).join('');
+          fmt.value = formats.includes(last) ? last : formats[0];
+          el.querySelector('.sw-film').innerHTML =
+            `${poster({ film_id: film.id })}<div><strong>${esc(film.title)}</strong><small>${esc([language(film), film.runtime, film.released, film.certificate].filter(Boolean).join(' · ') || 'Add missing film details below.')}</small><small>Hall formats · ${esc(formats.join(', '))}</small></div>`;
+          if (k && input('pricing').value === 'Hall prices')
+            el.querySelector('.sp-amounts').innerHTML = hallPrices(h.prices);
+        }
+        input('specialDates').parentElement.hidden = input('pricing').value !== 'Specific dates';
+        el.querySelector('.sp-rates').hidden = input('pricing').value === 'Hall prices';
+      };
+      el.sync();
+      if (!r.times && !r.time && input('minutes').value) {
+        const v = values().at(-1),
+          all = events();
+        for (const x of values().slice(0, -1))
+          for (const day of dates(x))
+            for (const t of x.times)
+              if (t) {
+                const from = stamp(day, t);
+                all.push({ family: family(x.hall), from, to: from + minutes(x) * 60000 });
+              }
+        input('time').value =
+          suggest(v, dates(v), all, null, 600) || suggest(v, dates(v), all, null, 0);
+      }
+      el.addTime = () =>
+        el.querySelector('.sw-times').insertAdjacentHTML('beforeend', timeInput(''));
+    }
+
+    function jump(x) {
+      show(+x.closest('[data-part]').dataset.part);
+      const details = x.closest('details');
+      if (details) details.open = true;
+      x.focus({ preventScroll: true });
+      x.scrollIntoView({ block: 'center' });
+    }
+    function paint() {
+      summary.replaceChildren();
+      summary.hidden = !issues.length;
+      form.querySelectorAll('.sw-error').forEach((x) => x.remove());
+      form.querySelectorAll('[aria-invalid]').forEach((x) => {
+        x.removeAttribute('aria-invalid');
+        x.removeAttribute('aria-describedby');
+      });
+      if (!issues.length) return;
+      summary.innerHTML = `<strong>Check ${issues.length} field${issues.length === 1 ? '' : 's'} before continuing</strong>`;
+      for (const { x, message } of issues) {
+        const el = x.closest('fieldset'),
+          link = document.createElement('button'),
+          note = document.createElement('span');
+        link.type = 'button';
+        link.textContent = (el ? 'Movie ' + (elements().indexOf(el) + 1) + ' · ' : '') + message;
+        link.onclick = () => jump(x);
+        summary.append(link);
+        note.className = 'sw-error';
+        note.id = 'problem-' + ++serial;
+        note.textContent = message;
+        x.setAttribute('aria-invalid', 'true');
+        x.setAttribute('aria-describedby', note.id);
+        x.parentElement.append(note);
+      }
+    }
+    function validate() {
+      issues = [];
       const slots = [],
-        summary = [],
-        events = items
-          .filter((s) => !s.cancelled && s.active && s.id !== editing?.id)
-          .map((s) => ({
-            family: family(s.hall_id),
-            from: start(s),
-            to: start(s) + hallDuration(s) * 60000,
-          }));
-      for (const v of values()) {
-        const duration = +v.minutes + +v.trailers + +v.interval + +v.clean;
-        const end = v.end || v.date,
-          exclude = (v.exclude || '')
-            .split(',')
-            .map((x) => x.trim())
-            .filter(Boolean);
+        lines = [],
+        skipped = [],
+        warnings = [],
+        all = events(),
+        data = values();
+      const fail = (x, message) => {
+        if (x && !issues.some((p) => p.x === x)) issues.push({ x, message });
+      };
+      const parseList = (s) =>
+        (s || '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean);
+      const validDate = (d) =>
+        /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && hallDay(d, 0) === d;
+      for (const [i, v] of data.entries()) {
+        const el = elements()[i],
+          input = (k) => get(el, k),
+          film = movie(v.film),
+          duration = minutes(v),
+          times = timesOf(el),
+          days = dates(v);
+        for (const k of ['film', 'hall', 'format'])
+          if (!v[k]) fail(input(k), 'Choose a ' + k + '.');
+        for (const k of ['audio', 'subtitles']) {
+          const name = k === 'audio' ? 'audio language' : 'subtitle language',
+            value = v[k].trim();
+          if (!value && k === 'audio') fail(input(k), 'Choose the audio language.');
+          else if (
+            value &&
+            !langs.includes(value) &&
+            !(k === 'subtitles' && value === 'No subtitles')
+          )
+            fail(input(k), 'Choose a listed ' + name + '.');
+        }
+        if (!v.date || v.date < C.today())
+          fail(input('date'), 'Choose today or a future first date.');
+        if (!editing) {
+          if (!v.end || v.end < v.date || (v.date && v.end > hallDay(v.date, 365)))
+            fail(input('end'), 'Choose an end date within a year of the first date.');
+          if (!v.days.length) fail(input('weekday'), 'Select at least one repeat day.');
+          if (parseList(v.exclude).some((d) => !validDate(d) || d < v.date || d > v.end))
+            fail(input('exclude'), 'Use skip dates in the schedule range (YYYY-MM-DD).');
+          if (!days.length && v.days.length && v.end >= v.date && v.date)
+            fail(input('weekday'), 'Repeat days and exceptions must leave a screening date.');
+        }
+        for (const [k, label] of Object.entries({
+          minutes: 'Film minutes',
+          trailers: 'Trailers',
+          interval: 'Interval',
+          clean: 'Cleanup',
+        })) {
+          const x = input(k);
+          if (!x.validity.valid)
+            fail(x, label + ' needs a whole number from ' + x.min + ' to ' + x.max + '.');
+        }
+        if (duration > 720)
+          fail(input('minutes'), 'Reduce the total duration to 720 minutes or less.');
+        if (v.pricing !== 'Hall prices')
+          for (const x of el.querySelectorAll('.sp-amounts input'))
+            if (!x.validity.valid)
+              fail(
+                x,
+                hallTypes[x.name[0]] +
+                  ' ' +
+                  x.name.slice(1) +
+                  ' price must be a whole number from 1 to 1,000,000.',
+              );
+        const specials = parseList(v.specialDates);
         if (
-          duration > 720 ||
-          end < v.date ||
-          end > hallDay(v.date, 365) ||
-          exclude.some((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x))
+          v.pricing === 'Specific dates' &&
+          (!specials.length || specials.some((d) => !validDate(d) || !days.includes(d)))
         )
-          return error('Check dates, exceptions and duration (max 720 minutes).');
-        const prev = slots.length;
-        for (let d = v.date; d <= end; d = hallDay(d, 1)) {
-          if (!editing && (!v.days.includes(new Date(d).getUTCDay()) || exclude.includes(d)))
+          fail(input('specialDates'), 'Enter scheduled dates for special prices (YYYY-MM-DD).');
+        const opened = v.open && Date.parse(v.open + ':00+05:30'),
+          closed = v.close && Date.parse(v.close + ':00+05:30');
+        if (input('open').validity.badInput)
+          fail(input('open'), 'Complete the sales opening date and time.');
+        if (
+          input('close').validity.badInput ||
+          (closed && (closed <= Date.now() || (opened && opened >= closed)))
+        )
+          fail(input('close'), 'Close sales after opening and in the future.');
+        for (const x of times)
+          if (!x.value) fail(x, 'Enter start time ' + (times.indexOf(x) + 1) + '.');
+        const before = slots.length;
+        for (const d of days) {
+          if (slots.length > 120) break;
+          const room = roomAt(v.hall, d);
+          if (!room) {
+            fail(input('hall'), 'Select an open hall for ' + d + '.');
             continue;
-          for (const t of v.times) {
-            if (slots.length >= 120) return error('Schedule at most 120 screenings per batch.');
-            const from = Date.parse(d + 'T' + t + ':00+05:30'),
-              to = from + duration * 60000,
-              room = roomAt(v.hall, d);
-            if (!room || (room.specs.formats && !room.specs.formats.includes(v.format)))
-              return error('Check hall availability and format on ' + d);
-            if (from <= Date.now()) return error('Choose a future start for ' + d + ' ' + t);
-            let next = from;
-            for (const x of events
-              .filter((x) => x.family === family(v.hall))
-              .sort((a, b) => a.from - b.from))
-              if (x.from < next + duration * 60000 && x.to > next) next = x.to;
-            if (next !== from)
-              return error(
+          }
+          if (!supports(room, v.format))
+            fail(input('format'), 'Choose a supported format for ' + room.name + ' on ' + d + '.');
+          for (const x of times) {
+            const t = x.value;
+            if (!t) continue;
+            const from = stamp(d, t),
+              to = from + duration * 60000;
+            if (from <= Date.now()) {
+              if (v.skip) skipped.push(film.title + ' · ' + d + ' · ' + clock(t));
+              else
+                fail(
+                  x,
+                  clock(t) +
+                    ' on ' +
+                    d +
+                    ' has passed. Choose a later start' +
+                    (editing ? '.' : ' or skip expired screenings.'),
+                );
+              continue;
+            }
+            if (opened && opened >= from)
+              fail(input('open'), 'Open sales before ' + d + ' at ' + clock(t) + '.');
+            const other = all.find(
+              (a) => a.family === family(v.hall) && a.from < to && a.to > from,
+            );
+            if (other)
+              fail(
+                x,
                 room.name +
-                  ' overlaps on ' +
+                  ' conflicts with ' +
+                  other.title +
+                  ' on ' +
                   d +
                   ' at ' +
-                  t +
-                  '. Next available start: ' +
-                  new Date(next + 19800000).toISOString().slice(0, 16).replace('T', ' '),
+                  clock(t) +
+                  '. Choose another start or hall.',
               );
-            events.push({ family: family(v.hall), from, to });
-            const specials = v.specialDates.split(',').map((x) => x.trim());
-            if (
-              v.pricing === 'Specific dates' &&
-              specials.some((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x) || x < v.date || x > end)
-            )
-              return error('Enter special price dates in the schedule range.');
+            all.push({ family: family(v.hall), from, to, title: film.title });
+            if (slots.length >= 120) {
+              fail(x, 'Limit each batch to 120 screenings.');
+              break;
+            }
             const custom =
-              (v.pricing === 'Specific dates' && specials.includes(d)) ||
               v.pricing === 'Custom' ||
+              (v.pricing === 'Specific dates' && specials.includes(d)) ||
               (v.pricing === 'Weekend' && [0, 6].includes(new Date(d).getUTCDay())) ||
               (v.pricing === 'Morning' && t < '12:00');
             slots.push({
@@ -489,28 +839,25 @@ ${editing ? '' : btn('remove', 'Remove movie')}</fieldset>`;
               duration,
               hall: v.hall,
               film: v.film,
-              audio: v.audio,
-              subtitles: v.subtitles,
+              audio: v.audio.trim(),
+              subtitles: v.subtitles === 'No subtitles' ? '' : v.subtitles.trim(),
               format: v.format,
               ...(!editing ? { paused: v.paused } : {}),
-              ...(v.open ? { open: v.open + ':00+05:30' } : {}),
-              ...(v.close ? { close: v.close + ':00+05:30' } : {}),
+              ...(opened ? { open: v.open + ':00+05:30' } : {}),
+              ...(closed ? { close: v.close + ':00+05:30' } : {}),
               ...(custom ? { fares: v.fares } : {}),
             });
-            summary.push(
-              `<p>${esc(films.find((f) => f.id === v.film).title)} · ${esc(room.name)} · ${d} · ${t} – ${hallTime(hallMinutes(t) + duration)}${hallMinutes(t) + duration >= 1440 ? ' (+1 day)' : ''} · ${custom ? 'Custom' : 'Hall'} prices</p>`,
-            );
           }
         }
-        if (prev === slots.length) return error('Each row needs at least one matching date.');
+        if (before === slots.length && v.skip && days.length)
+          fail(times[0], 'No future starts remain. Add a time or move the date.');
       }
-      const scope = form.elements.scope?.value;
-      if (scope && scope !== 'This screening') {
-        if (slots[0].date !== editing.show_date || slots[0].open || slots[0].close)
-          return error('Keep the original date and default sales hours for a series edit.');
+      const scope = form.elements.scope;
+      if (scope && scope.value !== 'This screening' && !issues.length && slots.length) {
         const base = slots.shift();
-        summary.length = 0;
-        for (const x of items.filter(
+        if (base.date !== editing.show_date || base.open || base.close)
+          fail(scope, 'Keep the date and default sales hours for series edits.');
+        const peers = items.filter(
           (x) =>
             x.series === editing.series &&
             x.film_id === editing.film_id &&
@@ -518,28 +865,154 @@ ${editing ? '' : btn('remove', 'Remove movie')}</fieldset>`;
             x.time_label === editing.time_label &&
             future(x) &&
             !x.history &&
-            (scope === 'All eligible dates' || start(x) >= start(editing)),
-        )) {
+            (scope.value === 'All eligible dates' || start(x) >= start(editing)),
+        );
+        for (const x of peers) {
           if (x.sale_open || (x.sale_close && x.sale_close !== x.starts_at))
-            return error('Edit screenings with custom sale hours separately.');
+            fail(scope, 'Edit screenings with custom sales hours separately.');
+          const at = stamp(x.show_date, base.time);
+          if (
+            at <= Date.now() ||
+            !supports(roomAt(base.hall, x.show_date), base.format) ||
+            items.some(
+              (y) =>
+                y.active &&
+                !y.cancelled &&
+                y.id !== x.id &&
+                family(y.hall_id) === family(base.hall) &&
+                start(y) < at + base.duration * 60000 &&
+                start(y) + hallDuration(y) * 60000 > at,
+            )
+          )
+            fail(get(list.firstChild, 'time'), 'Series time unavailable on ' + x.show_date + '.');
           slots.push({ ...base, ...version(x), date: x.show_date });
-          summary.push(
-            `<p>${x.show_date} · ${esc(x.film)} → ${esc(films.find((f) => f.id === base.film).title)} · ${esc(hall(base.hall).name)} · ${base.time}</p>`,
-          );
         }
-        if (!slots.length) return error('No eligible shows.');
+        if (!slots.length) fail(scope, 'No eligible screenings.');
       }
-      pending = slots;
-      review.innerHTML = `<h3>${slots.length} screening(s) · including cleanup</h3>${summary.join('')}`;
-      publish.textContent = editing
-        ? 'Save changes'
-        : slots.length === 1
-          ? 'Schedule show'
-          : 'Publish ' + slots.length + ' shows';
-      review.scrollIntoView({ block: 'center' });
+      paint();
+      if (issues.length) return null;
+      let capacity = 0;
+      for (const s of slots) {
+        const f = movie(s.film),
+          room = roomAt(s.hall, s.date);
+        capacity += hallCapacity(room);
+        const released = validDate(f.released)
+          ? f.released
+          : /^\d{1,2} [A-Za-z]+ \d{4}$/.test(f.released) &&
+              Number.isFinite(Date.parse(f.released + ' UTC'))
+            ? new Date(f.released + ' UTC').toISOString().slice(0, 10)
+            : null;
+        if (released && s.date < released)
+          warnings.push(f.title + ' starts before release on ' + f.released + '.');
+        lines.push(
+          `<article><strong>${esc(f.title)} · ${esc(room.name)}</strong><small>${s.date} · ${clock(s.time)} – ${when(hallMinutes(s.time) + s.duration)} including cleanup</small><small>${esc([s.format, s.audio, s.subtitles && s.subtitles + ' subtitles', s.fares ? 'Custom prices' : 'Hall prices', (s.paused || editing?.paused) && 'Sales paused'].filter(Boolean).join(' · '))}</small></article>`,
+        );
+      }
+      return {
+        slots,
+        html: `<h3>Ready to publish · ${slots.length} screening${slots.length === 1 ? '' : 's'}</h3><p>${capacity} seats across shows · No conflicts found</p>${[...new Set(warnings)].map((w) => `<p class="sw-warning">${esc(w)}</p>`).join('')}${skipped.length ? `<p class="sw-warning">Excluded ${skipped.length} expired screening(s)</p>${skipped.map((x) => `<small>${esc(x)}</small>`).join('')}` : ''}${lines.join('')}`,
+      };
+    }
+    function updateLabels() {
+      elements().forEach((el, i) => {
+        el.querySelector('legend').textContent =
+          i +
+          1 +
+          ' · ' +
+          movie(get(el, 'film').value).title +
+          ' · ' +
+          hall(get(el, 'hall').value).name;
+        if (!editing) el.querySelector('[data-do=remove]').hidden = elements().length === 1;
+      });
+    }
+    function changed() {
+      pending = null;
+      dirty = true;
+      error('');
+      updateLabels();
+      if (step === 1) preview();
+      if (checking) validate();
+      draft();
+    }
+    function check() {
+      checking = true;
+      const result = validate();
+      if (!result) {
+        jump(issues[0].x);
+        return;
+      }
+      pending = result.slots;
+      review.innerHTML = result.html;
+      show(3);
+    }
+    rows.forEach(add);
+    updateLabels();
+    form.oninput = (e) => {
+      const el = e.target.closest('fieldset');
+      if (el) {
+        el.sync(e.target.name);
+        if (e.target.name === 'film' && !get(el, 'time').value && get(el, 'minutes').value) {
+          const v = values()[elements().indexOf(el)];
+          get(el, 'time').value =
+            suggest(v, dates(v), events(), null, 600) || suggest(v, dates(v), events(), null, 0);
+        }
+      }
+      changed();
     };
+    form.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b || !b.dataset.do) return;
+      const a = b.dataset.do,
+        el = b.closest('fieldset');
+      if (a === 'step') return +b.dataset.index === 3 ? check() : show(+b.dataset.index);
+      if (a === 'review') return check();
+      if (a === 'back') return show(step - 1);
+      if (a === 'keep') return draft();
+      if (a === 'add') {
+        add({ date: values()[0].date });
+        get(list.lastChild, 'film').focus();
+      }
+      if (a === 'remove') el.remove();
+      if (a === 'time') {
+        el.addTime();
+        timesOf(el).at(-1).focus();
+      }
+      if (a === 'minus') b.closest('.sw-time').remove();
+      if (a === 'alternate') {
+        get(el, 'hall').value = b.dataset.hall;
+        el.sync('hall');
+      }
+      if (a === 'suggest') b.closest('.sw-time').querySelector('input').value = b.dataset.time;
+      if (a === 'tomorrow-row') {
+        get(el, 'date').value = hallDay(C.today(), 1);
+        if (get(el, 'end').value < get(el, 'date').value)
+          get(el, 'end').value = get(el, 'date').value;
+        el.sync('date');
+      }
+      changed();
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (step < 2) return show(step + 1);
+      if (step === 2) return check();
+      const result = validate();
+      if (!result || JSON.stringify(result.slots) !== JSON.stringify(pending)) return check();
+      const args =
+        editing && pending[0].id
+          ? { action: 'series', slots: pending }
+          : editing
+            ? { ...pending[0], ...version(editing), action: 'edit' }
+            : { action: 'plan', slots: pending };
+      if (await save(args, pending[0].date)) {
+        dirty = false;
+        if (draftWritten) {
+          localStorage.removeItem(draftKey);
+          find('[data-do=draft]').hidden = true;
+        }
+      }
+    };
+    show(0);
   }
-
   function mapHTML(s, taken, bookings = [], selected = []) {
     const h = hall(s.hall_id),
       seats = hallSeats(h);

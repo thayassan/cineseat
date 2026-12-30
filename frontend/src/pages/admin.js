@@ -111,9 +111,9 @@ function onSubmit(root, selector, action) {
       const status = form.querySelector('[role=status]');
       form.dataset.busy = '1';
       status.textContent = 'Working…';
-      const buttons = [...form.querySelectorAll('button:not(:disabled),select,input,textarea')].filter(
-        (x) => !x.disabled,
-      );
+      const buttons = [
+        ...form.querySelectorAll('button:not(:disabled),select,input,textarea'),
+      ].filter((x) => !x.disabled);
       buttons.forEach((x) => (x.disabled = true));
       try {
         const result = await action(values, form);
@@ -188,7 +188,8 @@ function resetStaffIdle() {
     call('logout');
   }, 30 * 60000);
 }
-for (const event of ['pointerdown', 'keydown', 'input']) app.addEventListener(event, resetStaffIdle);
+for (const event of ['pointerdown', 'keydown', 'input'])
+  app.addEventListener(event, resetStaffIdle);
 addEventListener('pageshow', (e) => {
   if (e.persisted && location.pathname.startsWith('/admin')) admin();
 });
@@ -220,6 +221,8 @@ async function loadDesk(access, message = '') {
       content.innerHTML = `<p role="alert">${esc(data.error)}</p>`;
       return;
     }
+    if (page === '/admin/shows') await catalogReady.catch(() => {});
+    if (!content.isConnected) return;
     render(content, data, access, (text) => content.isConnected && loadDesk(access, text));
     rise(content);
     for (const value of content.querySelectorAll('.desk-metrics strong')) {

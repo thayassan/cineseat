@@ -39,6 +39,7 @@ for (const [role, pages] of Object.entries(roles)) {
       const target =
         {
           tmdb: 'films',
+          maintenance: 'sales',
           validate: 'check-in',
           checkin: 'check-in',
           cancel: 'films',

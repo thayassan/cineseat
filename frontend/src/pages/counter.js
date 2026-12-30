@@ -8,7 +8,7 @@ function ticketSummary(b) {
  <strong>${money(b.total)}</strong> · ${esc(b.tender || 'Online')} · ${esc(b.status)}</div>`;
 }
 staffPages['/admin'] = (root, { items, today }, access) => {
-  const sold = items.reduce((n, s) => n + s.taken.length, 0);
+  const sold = items.reduce((n, s) => n + (s.sold ?? s.taken.length), 0);
   root.innerHTML =
     notice('Today · ' + today + ' · Colombo') +
     metrics([
@@ -21,7 +21,7 @@ staffPages['/admin'] = (root, { items, today }, access) => {
       (
         s,
       ) => `<div class="desk-heading"><div><strong>${esc(s.time_label)} · ${esc(s.title)}</strong><p>${esc(s.name)} · ${s.checkins} checked in</p></div>
- <div>${s.taken.length} / ${s.capacity} seats sold<progress value="${s.taken.length}" max="${s.capacity || 1}"></progress></div></div>`,
+ <div>${s.sold ?? s.taken.length} / ${s.capacity} seats sold<progress value="${s.sold ?? s.taken.length}" max="${s.capacity || 1}"></progress></div></div>`,
       'No shows scheduled for today.',
     );
   if (!today || !['manager', 'owner'].includes(access.role)) return;
@@ -36,7 +36,9 @@ staffPages['/admin'] = (root, { items, today }, access) => {
       return;
     }
     const amount = (channel) =>
-      r.items.filter((row) => row.channel === channel).reduce((sum, row) => sum + Number(row.total), 0);
+      r.items
+        .filter((row) => row.channel === channel)
+        .reduce((sum, row) => sum + Number(row.total), 0);
     const cash = amount('cash'),
       card = amount('card');
     totals.innerHTML =
@@ -75,7 +77,8 @@ staffPages['/admin/bookings'] = (root, data, access, reload) => {
       );
     for (const button of target.querySelectorAll('[data-cancel]'))
       button.onclick = async () => {
-        if (!confirm('Cancel this booking and release the seats? No refund will be issued.')) return;
+        if (!confirm('Cancel this booking and release the seats? No refund will be issued.'))
+          return;
         button.disabled = true;
         const r = await adminApi('cancel', { id: button.dataset.cancel });
         if (r.error) {
@@ -137,8 +140,9 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
     area = root.querySelector('.sale');
   function setup() {
     const s = items[show.selectedIndex],
-      layout = C.layout(s.rows),
+      layout = C.layout(s.rows, s.specs),
       request = crypto.randomUUID();
+    area.parentElement.querySelector('.report-seat')?.remove();
     let seats = [];
     const tickets = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), String(n)]);
     area.innerHTML = staffForm(
@@ -146,7 +150,7 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
       `<p class="sale-show"><strong>${esc(s.title)}</strong> · ${esc(s.name)}<br>${esc(s.show_date)} · ${esc(s.time_label)}</p><div class="desk-fields">${selectField('adult', 'Adults', tickets, '1')}${selectField('child', 'Children', tickets, '0')}</div>
     <p>Choose adult seats first, then child seats. Up to eight per sale.</p>
     <div class="map"><div class="seats"></div></div><div class="screen">SCREEN</div>
-    <p class="desk-note">Standard · ${money(s.prices.S.adult)} / ${money(s.prices.S.child)}<br>Premium · ${money(s.prices.P.adult)} / ${money(s.prices.P.child)}</p>
+    <p class="desk-note">Standard · ${money(s.prices.S.adult)} / ${money(s.prices.S.child)}<br>Premium · ${money(s.prices.P.adult)} / ${money(s.prices.P.child)}</p>${extraFares(layout, s.prices)}
     <div class="desk-fields">${field('name', 'Name (optional)', '', 'maxlength="80"')}${field('phone', 'Phone (optional)', '', 'type="tel" maxlength="24"')}
     ${selectField('method', 'Payment received', [
       ['cash', 'Cash'],
@@ -156,18 +160,40 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
     <p class="quote" aria-live="polite"></p>`,
       'Record sale',
     );
+    area.insertAdjacentHTML(
+      'afterend',
+      `<details class="report-seat"><summary>Report a damaged seat</summary><form>${selectField(
+        'seat',
+        'Seat',
+        layout.map((x) => x.id),
+      )}${field('reason', 'Reason', '', 'required maxlength="160"')}${submitButton('Request maintenance')}<p role="status"></p></form></details>`,
+    );
+    onSubmit(area.nextElementSibling, 'form', async (values) => {
+      const r = await adminApi('maintenance', {
+        id: s.hall_id,
+        from: s.show_date,
+        until: s.show_date,
+        ...values,
+      });
+      return r.error || 'Sent to management.';
+    });
     const form = area.querySelector('form'),
       map = form.querySelector('.seats'),
       submit = form.querySelector('button[type=submit]');
     const needed = () => +form.elements.adult.value + +form.elements.child.value;
     function paint() {
-      seats = seats.slice(0, Math.min(8, needed()));
+      while (seats.length > Math.min(8, needed())) {
+        const group = C.group(layout, seats.at(-1));
+        seats = seats.filter((x) => !group.includes(x));
+      }
       map.innerHTML = seatButtons(layout, s.rows, seats, s.taken, false);
       const total = seats.reduce((sum, id, i) => {
         const type = layout.find((x) => x.id === id).type;
         return (
           sum +
-          s.prices[type === 'P' ? 'P' : 'S'][i < Number(form.elements.adult.value) ? 'adult' : 'child']
+          s.prices[type === 'W' ? 'S' : type][
+            i < Number(form.elements.adult.value) ? 'adult' : 'child'
+          ]
         );
       }, 0);
       form.querySelector('.quote').textContent =
@@ -175,14 +201,23 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
           ? 'Choose 1–8 tickets.'
           : s.taken.length === layout.length
             ? 'Sold out'
-            : seats.length + ' / ' + needed() + ' seats · ' + seats.join(', ') + ' · ' + money(total);
+            : seats.length +
+              ' / ' +
+              needed() +
+              ' seats · ' +
+              seats.join(', ') +
+              ' · ' +
+              money(total);
       submit.disabled = !needed() || seats.length !== needed();
     }
     map.onclick = (e) => {
       const id = e.target.closest('[data-seat]')?.dataset.seat;
       if (!id || form.dataset.busy) return;
-      if (seats.includes(id)) seats = seats.filter((x) => x !== id);
-      else if (seats.length < needed()) seats.push(id);
+      const group = C.group(layout, id);
+      if (group.some((x) => seats.includes(x))) seats = seats.filter((x) => !group.includes(x));
+      else if (seats.length + group.length <= needed() && !group.some((x) => s.taken.includes(x)))
+        seats.push(...group);
+      else return notify('Choose enough tickets for these seats.');
       paint();
     };
     form.onchange = paint;

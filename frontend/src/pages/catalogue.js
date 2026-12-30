@@ -273,7 +273,11 @@ raw.film = (id) => {
       for (const s of shows.filter((s) => s.date === day)) {
         const b = document.createElement('button');
         b.dataset.left = s.id;
-        const price = 'From LKR ' + ratesFor(s.id).S.child.toLocaleString();
+        const rates = ratesFor(s.id);
+        const fares = C.seats(s.hall)
+          .filter(({ type }) => type !== 'X')
+          .flatMap(({ type }) => Object.values(rates[type === 'W' ? 'S' : type] || {}));
+        const price = fares.length ? 'From LKR ' + Math.min(...fares).toLocaleString() : '';
         b.innerHTML = `<strong>${esc(s.time)} · ${esc(C.hallNames[s.hall] || 'Cinema')}</strong><small>${esc(s.version)}</small><small>${price}</small>`;
         b.onclick = () => pick(f.id, s.id);
         times.append(b);

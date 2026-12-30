@@ -285,6 +285,54 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     ]) {
       await visit('/admin/' + part);
       await check();
+      if (part === 'halls') {
+        const capture = async (label) => {
+          if (process.env.HALL_PREVIEW) {
+            await page.waitForTimeout(400);
+            await page.screenshot({
+              path: process.env.HALL_PREVIEW + '/' + label + width + '.png',
+            });
+          }
+        };
+        await capture('halls');
+        await button('＋ Add hall').click();
+        await field('template').selectOption({ label: 'Small hall' });
+        await button('Generate layout').click();
+        await button('VIP').click();
+        await page.locator('[data-pos="0:0"]').click();
+        await page.locator('[data-pos="0:0"].hs-V').waitFor();
+        await button('Undo').click();
+        await page.locator('[data-pos="0:0"].hs-S').waitFor();
+        await button('Redo').click();
+        await capture('edit');
+        const fit = async () =>
+          assert.ok(
+            await page.locator('.hs dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+          );
+        await fit();
+        await button('Customer preview').click();
+        await page.locator('.hs-scroll [data-seat=A1]').click();
+        await button('3D preview').click();
+        await page
+          .frameLocator('.hs-model iframe')
+          .locator('body > canvas')
+          .first()
+          .waitFor({ timeout: 9000 });
+        await capture('view');
+        await fit();
+        await button('Designer').click();
+        await button('Close').click();
+        await button('Schedule').first().click();
+        await field('runtime').fill('100');
+        await capture('schedule');
+        await fit();
+        await button('Close').click();
+        await button('Calendar').click();
+        await field('range').selectOption({ label: 'Week' });
+        await fit();
+        await button('Close').click();
+        await check();
+      }
       if (part === 'films') {
         if (process.env.STAFF_PREVIEW)
           await page.screenshot({ path: process.env.STAFF_PREVIEW + '/films-' + width + '.png' });
@@ -351,6 +399,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     .first()
     .waitFor();
   await visit('/admin/halls');
+  await button('＋ Add hall').click();
   await field('name').fill('Studio 2');
   await button('Add hall').click();
   await page

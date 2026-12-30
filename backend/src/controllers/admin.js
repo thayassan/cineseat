@@ -40,13 +40,18 @@ const routes = {
     'action id title genre language runtime about poster image tmdb_id original_title director cast released trailer certificate publication poster_upload image_upload',
   ],
   'GET halls': [management, 'manage_cinema', 'halls'],
-  'POST halls': [management, 'manage_cinema', 'hall', 'action id name rows'],
+  'POST halls': [
+    management,
+    'manage_cinema',
+    'hall',
+    'action id name rows effective specs prices from until seat reason replacement show code block',
+  ],
   'GET shows': [management, 'manage_cinema', 'shows'],
   'POST shows': [
     management,
     'manage_cinema',
     'show',
-    'action id film hall date time duration audio subtitles format',
+    'action id film hall date time duration audio subtitles format slots fares',
   ],
   'GET pricing': [management, 'manage_cinema', 'pricing'],
   'POST pricing': [management, 'manage_cinema', 'price', 'id Sadult Schild Padult Pchild'],
@@ -58,6 +63,7 @@ const routes = {
   'GET dashboard': [staff, 'desk', 'dashboard'],
   'GET bookings': [staff, 'desk', 'bookings', 'q'],
   'GET sales': [['counter'], 'desk', 'sales'],
+  'POST maintenance': [['counter'], 'manage_cinema', 'hall', 'id from until seat reason'],
   'POST sales': [['counter'], 'desk', 'sell', 'show adult child seats name phone method request'],
   'POST validate': [staff, 'desk', 'validate', 'code'],
   'POST checkin': [staff, 'desk', 'checkin', 'code'],
@@ -125,8 +131,20 @@ module.exports = async (ctx) => {
   const args =
     req.method === 'GET'
       ? Object.fromEntries(url.searchParams)
-      : await readJson(req, op === 'save_banner' ? 705000 : op === 'film' ? 720000 : 5000);
+      : await readJson(
+          req,
+          op === 'save_banner'
+            ? 705000
+            : op === 'film'
+              ? 720000
+              : op === 'show'
+                ? 120000
+                : op === 'hall'
+                  ? 16000
+                  : 5000,
+        );
   validate(op, args, fields);
+  if (url.pathname === '/api/admin/maintenance') args.action = 'request';
   if (fn === 'tmdb') {
     const { q, id, feed } = args;
     if (

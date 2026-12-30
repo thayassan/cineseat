@@ -20,6 +20,14 @@ fs.writeFileSync(
 const vendor = path.join(out, 'src/vendor');
 fs.mkdirSync(vendor, { recursive: true });
 for (const [source, target] of [
+  ['three/build/three.min.js', 'three.min.js'],
+  ['three/examples/js/shaders/CopyShader.js', 'CopyShader.js'],
+  ['three/examples/js/shaders/LuminosityHighPassShader.js', 'LuminosityHighPassShader.js'],
+  ['three/examples/js/postprocessing/EffectComposer.js', 'EffectComposer.js'],
+  ['three/examples/js/postprocessing/RenderPass.js', 'RenderPass.js'],
+  ['three/examples/js/postprocessing/ShaderPass.js', 'ShaderPass.js'],
+  ['three/examples/js/postprocessing/UnrealBloomPass.js', 'UnrealBloomPass.js'],
+  ['three/LICENSE', 'three-license.txt'],
   ['qrcode-generator/qrcode.js', 'qr.js'],
   ['@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', 'figtree.woff2'],
   ['@fontsource-variable/figtree/LICENSE', 'figtree-license.txt'],

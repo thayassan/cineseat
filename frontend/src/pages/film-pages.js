@@ -1,7 +1,19 @@
 const ratesFor = (id) => {
-  const prices = C.rates[C.shows.find((s) => s.id === id)?.hall] || C.prices;
+  const prices =
+    C.shows.find((s) => s.id === id)?.fares ||
+    C.rates[C.shows.find((s) => s.id === id)?.hall] ||
+    C.prices;
   return { ...prices, W: prices.S };
 };
+function extraFares(map, prices) {
+  return Object.entries({ V: 'VIP', R: 'Recliner', C: 'Couple • per person' })
+    .filter(([k]) => map.some((s) => s.type === k))
+    .map(
+      ([k, name]) =>
+        `<span class="fare-${k}">${name} · ${money(prices[k].adult)} / ${money(prices[k].child)}</span>`,
+    )
+    .join('');
+}
 function seatButtons(map, rows, chosen, taken, handle) {
   return map
     .map(
@@ -40,13 +52,21 @@ function count(k, d) {
   const n = S[k] + d;
   if (n < 0 || S.adult + S.child + d > 8 || S.adult + S.child + d < 1) return;
   S[k] = n;
-  S.seats.length = Math.min(S.seats.length, S.adult + S.child);
+  while (S.seats.length > S.adult + S.child) {
+    const group = C.group(C.seats(C.shows.find((s) => s.id === S.show).hall), S.seats.at(-1));
+    S.seats = S.seats.filter((x) => !group.includes(x));
+  }
   draw();
 }
 function toggle(id) {
-  const i = S.seats.indexOf(id);
-  if (i >= 0) S.seats.splice(i, 1);
-  else if (S.seats.length < S.adult + S.child) S.seats.push(id);
+  const group = C.group(C.seats(C.shows.find((s) => s.id === S.show).hall), id);
+  if (group.some((x) => S.seats.includes(x))) S.seats = S.seats.filter((x) => !group.includes(x));
+  else if (
+    group.some((x) => S.taken.includes(x)) ||
+    S.seats.length + group.length > S.adult + S.child
+  )
+    return notify('Choose enough tickets for the full pair.');
+  else S.seats.push(...group);
   draw();
 }
 function draw() {
@@ -70,7 +90,7 @@ function draw() {
       )
       .join('') +
     '</div>' +
-    `<div class="row"><button onclick="best()">Pick best seats for me</button></div><p class="key"><span><i style="--k:#38e1ff;--b:transparent"></i>Standard</span><span><i style="--k:#ffb13b;--b:transparent"></i>Premium</span><span><i style="--k:#ff4fa3;--b:#ff4fa3"></i>Selected</span><span><i style="--k:#4a4d57;--b:#4a4d57"></i>Booked</span><span>♿ Wheelchair</span></p><div class="map"><div class="seats">` +
+    `<div class="row"><button onclick="best()">Pick best seats for me</button></div><p class="key"><span><i style="--k:#38e1ff;--b:transparent"></i>Standard</span><span><i style="--k:#ffb13b;--b:transparent"></i>Premium</span><span><i style="--k:#ff4fa3;--b:#ff4fa3"></i>Selected</span><span><i style="--k:#4a4d57;--b:#4a4d57"></i>Booked</span><span>♿ Wheelchair</span>${extraFares(map, ratesFor(S.show))}</p><div class="map"><div class="seats">` +
     seatButtons(map, C.halls[show.hall], S.seats, S.taken, true) +
     `</div></div><div class="screen">SCREEN</div>` +
     bar(total, need, 'details()', 'Continue', S.seats.length == need);

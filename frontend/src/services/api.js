@@ -12,6 +12,7 @@ async function loadCatalogue() {
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
   C.films.splice(0, C.films.length, ...r.films.map(filmMedia));
   C.banners = r.banners || [];
+  C.specs = Object.fromEntries((r.halls || []).map((h) => [h.id, h.specs || {}]));
   C.hallNames = Object.fromEntries((r.halls || []).map((h) => [h.id, h.name]));
   if (r.shows)
     C.shows.splice(
@@ -27,6 +28,7 @@ async function loadCatalogue() {
             .filter(Boolean)
             .join(' · '),
           hall: s.hall_id,
+          fares: s.fares,
           film: s.film_id,
         }))
         .sort(

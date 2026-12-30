@@ -25,42 +25,6 @@ const archiveAction = (b, what) =>
 const editor = (id, body, label, action = 'save') =>
   `<form data-id="${esc(id)}" data-action="${action}">${body}${submitButton(label)}<p role="status"></p></form>`;
 
-staffPages['/admin/halls'] = (root, { items }, access, reload) => {
-  root.innerHTML =
-    editor(
-      '',
-      field('name', 'Hall name', '', 'required maxlength="80"') +
-        `<label>Seat rows, starting at the screen<textarea name="rows" required maxlength="1100" spellcheck="false">SSS..SSS
-SSSSSSSS
-PPP..PPP</textarea></label>` +
-        notice(
-          'Use S for standard, P for premium, W for wheelchair and a dot for an aisle. Keep rows the same length. Layouts are fixed once created.',
-        ),
-      'Add hall',
-    ) +
-    cards(
-      items,
-      (
-        h,
-      ) => `<details><summary>${esc(h.name)} · ${C.layout(h.rows).length} seats · ${h.active ? 'Open' : 'Archived'}</summary>
-  <div class="map"><div class="seats">${seatButtons(C.layout(h.rows), h.rows, [], [], false)}</div></div><div class="screen">SCREEN</div>
-  ${editor(h.id, field('name', 'Hall name', h.name), 'Rename hall')}${archiveAction(h, 'hall')}</details>`,
-      'No halls yet.',
-    );
-  root.querySelectorAll('[data-seat]').forEach((b) => (b.disabled = true));
-  wireChanges(root, 'halls', reload, (v) =>
-    v.rows
-      ? {
-          ...v,
-          rows: v.rows
-            .trim()
-            .toUpperCase()
-            .split(/\r?\n/)
-            .map((r) => r.trim()),
-        }
-      : v,
-  );
-};
 staffPages['/admin/shows'] = (root, { films, halls, today, items }, access, reload) => {
   const ready = films.length && halls.length;
   root.innerHTML =
@@ -76,6 +40,7 @@ staffPages['/admin/shows'] = (root, { films, halls, today, items }, access, relo
             'hall',
             'Hall',
             halls.map((h) => [h.id, h.name]),
+            new URLSearchParams(location.search).get('hall'),
           )}</div>
   <div class="desk-fields">${field('audio', 'Audio language', '', 'maxlength="40"')}${field('subtitles', 'Subtitles', '', 'maxlength="40"')}${selectField('format', 'Format', ['2D', '3D', 'IMAX', '4DX'])}</div>
   <div class="desk-fields">${field('date', 'Screening date', today, `type="date" min="${today}" required`)}${field('time', 'Start in Colombo', '', 'type="time" required')}${field('duration', 'Minutes including cleanup', 120, 'type="number" min="1" max="720" required')}</div>`,
@@ -89,6 +54,19 @@ staffPages['/admin/shows'] = (root, { films, halls, today, items }, access, relo
         `<strong>${esc(s.film)}</strong><p>${esc(s.show_date)} · ${esc(s.time_label)} · ${esc(s.hall)} · ${esc([s.audio, s.subtitles && s.subtitles + ' subtitles', s.format].filter(Boolean).join(' · '))}</p>${s.cancelled ? 'Cancelled' : deskAction(s.id, 'cancel', 'Cancel show', 'Cancel this show? It will be removed from sales.')}`,
       'No upcoming screenings.',
     );
+  if (ready) {
+    const film = root.querySelector('[name=film]');
+    const fill = () => {
+      const f = C.films.find((x) => x.id === film.value);
+      if (f && hallRuntime(f)) root.querySelector('[name=duration]').value = hallRuntime(f) + 20;
+    };
+    film.onchange = fill;
+    fill();
+    root.insertAdjacentHTML(
+      'afterbegin',
+      '<a class="button" href="/admin/halls">Calendar & recurring shows</a>',
+    );
+  }
   wireChanges(root, 'shows', reload);
 };
 staffPages['/admin/pricing'] = (root, { items }, access, reload) => {
@@ -100,7 +78,7 @@ staffPages['/admin/pricing'] = (root, { items }, access, reload) => {
       items,
       (
         h,
-      ) => `<h3>${esc(h.name)}${h.active ? '' : ' · Archived'}</h3><form data-id="${esc(h.id)}" data-confirm="Apply these prices to new bookings?">
+      ) => `<a href="/admin/halls?edit=${encodeURIComponent(h.id)}">Layout & special fares</a><h3>${esc(h.name)}${h.active ? '' : ' · Archived'}</h3><form data-id="${esc(h.id)}" data-confirm="Apply these prices to new bookings?">
   <div class="desk-fields">${['S', 'P'].flatMap((k) => ['adult', 'child'].map((t) => field(k + t, (k === 'S' ? 'Standard ' : 'Premium ') + t, h.prices[k][t], 'required type="number" min="1" max="1000000"'))).join('')}</div>
   ${submitButton('Update prices')}<p role="status"></p></form>`,
       'Add a hall to configure pricing.',

@@ -63,11 +63,11 @@ module.exports = async (ctx) => {
     let fq = ctx.supabase.db.from('films').select('*').eq('hidden', false).eq('active', true),
       hq = ctx.supabase.db
         .from('halls')
-        .select('id,name,rows,prices,cinema_name')
+        .select('id,name,rows,prices,cinema_name,specs')
         .eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
-        .select('id,film_id,hall_id,show_date,time_label,audio,subtitles,format')
+        .select('id,film_id,hall_id,show_date,time_label,audio,subtitles,format,fares')
         .eq('active', true)
         .eq('cancelled', false);
     if (org) {

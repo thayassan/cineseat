@@ -18,7 +18,13 @@ function best() {
     const g = map.slice(i, i + need);
     if (
       g.length < need ||
-      g.some((x, j) => x.row != s.row || x.col != s.col + j || S.taken.includes(x.id) || x.type === 'W')
+      g.some(
+        (x, j) =>
+          x.row != s.row ||
+          x.col != s.col + j ||
+          S.taken.includes(x.id) ||
+          ['W', 'X', 'C'].includes(x.type),
+      )
     )
       return;
     const v = Math.abs(s.col + (need - 1) / 2 - mid) + Math.abs(s.row - 1.5) * 2;

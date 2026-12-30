@@ -39,6 +39,7 @@ for (const [role, pages] of Object.entries(roles)) {
       const target =
         {
           'banner-mode': 'banners',
+          closures: 'security',
           tmdb: 'films',
           maintenance: 'sales',
           validate: 'check-in',

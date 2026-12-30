@@ -119,3 +119,46 @@ test('TMDB feeds reject unknown and mixed query parameters', async () => {
     });
   }
 });
+
+test('global sign out is explicit and profile preferences are scoped to the signed-in user', async () => {
+  const ctx = staffRequest('/api/account/logout', { everywhere: true });
+  let scope;
+  ctx.supabase.admin = {
+    auth: {
+      admin: {
+        async signOut(token, value) {
+          scope = value;
+          return { error: null };
+        },
+      },
+    },
+  };
+  ctx.res.setHeader = () => {};
+  await account(ctx, 'logout');
+  assert.equal(scope, 'global');
+  const update = staffRequest('/api/account/update', {
+    id: 'other',
+    preferences: {
+      movies: ['Tamil', 'Other'],
+      seat: 'Premium',
+      avatar: 'invalid',
+      language: 'Sinhala',
+      promotions: false,
+    },
+  });
+  let saved;
+  update.supabase.client().upsert = async (value) => {
+    saved = value;
+    return { error: null };
+  };
+  await account(update, 'update');
+  assert.notEqual(saved.id, 'other');
+  assert.deepEqual(saved.preferences, {
+    language: 'Sinhala',
+    movies: ['Tamil'],
+    seat: 'Premium',
+    avatar: '',
+    promotions: false,
+    reminders: false,
+  });
+});

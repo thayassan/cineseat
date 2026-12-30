@@ -27,7 +27,9 @@ function best() {
       )
     )
       return;
-    const v = Math.abs(s.col + (need - 1) / 2 - mid) + Math.abs(s.row - 1.5) * 2;
+    const preference = currentAccount?.preferences?.seat;
+    const penalty = preference && g.some((x) => hallTypes[x.type] !== preference) ? 1000 : 0;
+    const v = penalty + Math.abs(s.col + (need - 1) / 2 - mid) + Math.abs(s.row - 1.5) * 2;
     if (v < score) {
       score = v;
       pickd = g;

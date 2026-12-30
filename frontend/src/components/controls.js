@@ -1,6 +1,18 @@
 async function nextTicket(anchor) {
-  const user = await call('me');
+  const user = await accountSummary();
   if (!anchor.isConnected) return;
+  if (user.preferences?.movies?.length) {
+    const matches = C.films.filter(
+      (f) => showsFor(f).length && user.preferences.movies.includes(part(f, 1)) && !list.has(f.id),
+    );
+    if (matches.length && !q('#personal-picks')) {
+      const row = document.createElement('section');
+      row.id = 'personal-picks';
+      row.innerHTML = '<h2>In your favourite languages</h2><div class="cards"></div>';
+      q('#now')?.after(row);
+      renderCards(row.lastElementChild, matches.slice(0, 4));
+    }
+  }
   const b = user.bookings
     ?.filter((b) => ['paid', 'confirmed'].includes(b.status) && ticketDate(b) > Date.now())
     .sort((a, b) => ticketDate(a) - ticketDate(b))[0];
@@ -11,34 +23,6 @@ async function nextTicket(anchor) {
   link.innerHTML = `${icon('ticket')}<span>Your next ticket · ${esc(b.film)}<small>${showLabel(b)} · Seats ${esc(b.seats.join(', '))}</small></span>${icon('right')}`;
   anchor.after(link);
 }
-async function accountMenu() {
-  bodyPop.innerHTML = '<h2 id="pop-title">Account</h2><div class="account-actions">Loading…</div>';
-  const target = bodyPop.lastElementChild;
-  pop.showModal();
-  const user = await call('me');
-  if (!target.isConnected || !pop.open) return;
-  if (!user.email) {
-    pop.close();
-    return account();
-  }
-  target.innerHTML = `<small>${esc(user.name || user.email)}</small><a href="/account#my-bookings">${icon('ticket')}My bookings</a><a href="/my-list">${icon('list')}My list</a><button>${icon('bell')}Notifications</button><a href="/account">${icon('settings')}Profile settings</a><button>Sign out</button>`;
-  target.querySelector('button').onclick = () => {
-    pop.close();
-    document.querySelector('#open-news').click();
-  };
-  const logout = target.lastElementChild;
-  logout.onclick = () => {
-    pop.close();
-    leave('logout').then(() => location.assign('/account'));
-  };
-  const staff = await adminApi('access');
-  if (staff.role && !staff.step && !staff.error)
-    logout.insertAdjacentHTML(
-      'beforebegin',
-      '<a href="/admin">' + icon('grid') + 'Staff dashboard</a>',
-    );
-}
-
 // Preserve the native select as the form control and keyboard fallback.
 function chooseOption(select) {
   const sheet = document.createElement('dialog');
@@ -143,17 +127,20 @@ document.addEventListener('pointerdown', (e) => {
   chooseOption(field);
 });
 
-function framePoster(src, onApply) {
+function framePoster(src, onApply, avatar = false) {
+  const width = avatar ? 240 : 720,
+    height = avatar ? 240 : 1080,
+    kind = avatar ? 'photo' : 'poster';
   const editor = document.createElement('dialog');
   editor.className = 'poster-frame';
-  editor.setAttribute('aria-label', 'Adjust poster');
-  editor.innerHTML = `<div class="pick-heading"><strong>Adjust poster</strong><button>Close</button></div>
- <canvas width="720" height="1080"></canvas><p role="status">Loading artwork…</p>
+  editor.setAttribute('aria-label', 'Adjust ' + kind);
+  editor.innerHTML = `<div class="pick-heading"><strong>Adjust ${kind}</strong><button>Close</button></div>
+ <canvas width="${width}" height="${height}"></canvas><p role="status">Loading artwork…</p>
  <button disabled>Rotate 90°</button>
  <label>Zoom<input type="range" min="1" max="3" value="1" step=".05"></label>
  <label>Horizontal<input type="range" min="0" max="1" step=".01" value=".5"></label>
  <label>Vertical<input type="range" min="0" max="1" step=".01" value=".5"></label>
- <button class="play" disabled>Use poster</button>`;
+ <button class="play" disabled>Use ${kind}</button>`;
   document.body.append(editor);
   const [cancel, rotate, apply] = editor.querySelectorAll('button'),
     [zoom, x, y] = editor.querySelectorAll('input'),
@@ -167,12 +154,12 @@ function framePoster(src, onApply) {
     if (!img.naturalWidth) return;
     const w = turns % 2 ? img.naturalHeight : img.naturalWidth,
       h = turns % 2 ? img.naturalWidth : img.naturalHeight;
-    const scale = Math.max(720 / w, 1080 / h) * zoom.value;
+    const scale = Math.max(width / w, height / h) * zoom.value;
     ctx.resetTransform();
-    ctx.clearRect(0, 0, 720, 1080);
+    ctx.clearRect(0, 0, width, height);
     ctx.translate(
-      (720 - w * scale) * x.value + (w * scale) / 2,
-      (1080 - h * scale) * y.value + (h * scale) / 2,
+      (width - w * scale) * x.value + (w * scale) / 2,
+      (height - h * scale) * y.value + (h * scale) / 2,
     );
     ctx.rotate((turns * Math.PI) / 2);
     ctx.scale(scale, scale);
@@ -180,11 +167,15 @@ function framePoster(src, onApply) {
   }
   img.onload = () => {
     draw();
-    msg.textContent = 'Changes apply when you save the film.';
+    msg.textContent = avatar
+      ? 'Save your profile to apply this photo.'
+      : 'Changes apply when you save the film.';
     rotate.disabled = apply.disabled = false;
   };
   img.onerror = () => {
-    msg.textContent = 'Upload the original poster first to edit this artwork.';
+    msg.textContent = avatar
+      ? 'Try another photo.'
+      : 'Upload the original poster first to edit this artwork.';
   };
   editor.oninput = draw;
   rotate.onclick = () => {
@@ -195,7 +186,7 @@ function framePoster(src, onApply) {
   apply.onclick = () => {
     for (const quality of [0.9, 0.78, 0.65, 0.52, 0.4]) {
       const data = canvas.toDataURL('image/webp', quality);
-      if (data.startsWith('data:image/webp;') && data.length < 260000) {
+      if (data.startsWith('data:image/webp;') && data.length < (avatar ? 60000 : 260000)) {
         onApply(data.split(',')[1]);
         editor.close();
         return;
@@ -203,7 +194,10 @@ function framePoster(src, onApply) {
     }
     msg.textContent = 'Unable to save this crop. Try a smaller upload.';
   };
-  editor.onclose = () => editor.remove();
+  editor.onclose = () => {
+    if (avatar) URL.revokeObjectURL(src);
+    editor.remove();
+  };
   editor.showModal();
   img.src = src;
 }

@@ -111,7 +111,7 @@ module.exports = async (ctx) => {
     return ticket(ctx, url.pathname.split('/').pop());
   if (url.pathname.startsWith('/api/admin/')) return admin(ctx);
   const a =
-    /^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|update|logout|cancel|google|google-return|password|recovery|reset|mfa|mfa-verify)$/.exec(
+    /^(?:POST|GET) \/api\/account\/(code|verify|refresh|me|options|update|logout|cancel|google|google-return|password|recovery|reset|mfa|mfa-verify)$/.exec(
       route,
     );
   if (a) {

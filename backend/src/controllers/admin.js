@@ -20,6 +20,7 @@ const routes = {
     'save_branding',
     'logo_url primary_color secondary_color',
   ],
+  'GET closures': [owners, 'account_options', 'requests'],
   'GET security': [owners, 'own_cinema', 'security'],
   'POST security': [owners, 'own_cinema', 'security_change', 'action id'],
   'GET data-export': [owners, 'own_cinema', 'data-export'],

@@ -27,6 +27,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   page.on('pageerror', (err) => errors.push(err.name + ': ' + err.message));
   page.on('dialog', (dialog) => dialog.accept());
   let user = 2;
+  const profiles = new Map();
   const challenge = String(randomInt(100000, 1000000));
   const publicData = async () => {
     const result = {};
@@ -111,9 +112,17 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         return ok({ ok: true });
       }
       if (user < 0) return deny();
+      if (path === '/api/account/update') {
+        profiles.set(user, request.postDataJSON());
+        return ok({ saved: true });
+      }
+      if (path === '/api/account/options')
+        return ok(await rpc(users[user], 'account_options', 'read'));
       if (path === '/api/account/me')
         return ok({
           email: 'person3@example.invalid',
+          verified: true,
+          ...profiles.get(user),
           bookings: (
             await root.query('select cs.receipt(b) as item from bookings b where b.user_id=$1', [
               ids[user],
@@ -786,6 +795,36 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await page.locator('#booking-list [data-tab]').first().waitFor();
   await page.locator('[data-tab=Past]').click();
   await page.locator('[data-tab=Upcoming]').click();
+  await page.locator('#nm').fill('Taylor Lee');
+  await page
+    .locator('#photo-file')
+    .setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: art });
+  await button('Use photo').click();
+  await page.locator('#preferences [name=seat]').selectOption('Premium');
+  await page.locator('#profile-form button.play').click();
+  await page.locator('#msg').getByText('Changes saved.').waitFor();
+  await page.reload();
+  await page.locator('#photo img').waitFor();
+  assert.equal(await page.locator('#preferences [name=seat]').inputValue(), 'Premium');
+  await page.locator('#remove-photo').click();
+  await page.locator('#profile-form button.play').click();
+  await page.locator('#msg').getByText('Changes saved.').waitFor();
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.locator('#mast [data-n=account]:visible').first().click();
+    await page.locator('.user-sheet .user-ticket').waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('.user-sheet a[href="/admin"]').count(), 0);
+    assert.ok(
+      await page.locator('.user-sheet').evaluate((el) => el.clientWidth >= el.scrollWidth - 1),
+    );
+    if (process.env.STAFF_PREVIEW)
+      await page.screenshot({ path: process.env.STAFF_PREVIEW + '/account-' + width + '.png' });
+    if (width === 1440) await page.keyboard.press('Escape');
+    else await page.locator('.user-sheet a[href="/account#preferences"]').click();
+    await page.locator('.user-sheet').waitFor({ state: 'hidden' });
+    await check();
+  }
   await check();
   for (const path of ['/terms', '/privacy', '/help', '/refund-policy']) {
     await go(path);

@@ -21,7 +21,12 @@ staffPages['/admin/staff'] = (root, { items }, access, reload) => {
             ? notice('Another owner can change your access.')
             : m.suspended
               ? notice('Resume access in Security before changing this role.')
-              : editor(m.id, selectField('role', 'Role', assignRoles, m.role), 'Change role', 'change') +
+              : editor(
+                  m.id,
+                  selectField('role', 'Role', assignRoles, m.role),
+                  'Change role',
+                  'change',
+                ) +
                 deskAction(
                   m.id,
                   'remove',
@@ -132,6 +137,20 @@ staffPages['/admin/security'] = (root, { items }, access, reload) => {
       'No managers or counter staff to review.',
     );
   wireChanges(root, 'security', reload);
+  const requests = document.createElement('section');
+  root.append(requests);
+  adminApi('closures').then((r) => {
+    requests.innerHTML =
+      '<h3>Account deletion requests</h3>' +
+      (r.error
+        ? esc(r.error)
+        : r.items
+            ?.map(
+              (item) =>
+                `<p>${esc(item.email)} · ${esc(item.requested.slice(0, 10))} · ${item.active ? 'Active tickets' : 'Review identity, staff access and booking history before processing'}</p>`,
+            )
+            .join('') || 'No pending requests.');
+  });
 };
 staffPages['/admin/data-export'] = (root, counts) => {
   const datasets = [

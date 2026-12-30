@@ -19,6 +19,8 @@ const symbols = {
   refresh: 'M21 12a9 9 0 1 1-3-7l2 2M20 2v5h-5',
   chart: 'M4 20V9m8 11V4m8 16v-7',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  exit: 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
   settings: 'M3 6h5m4 0h9M3 18h10m4 0h4M8 3v6m8 6v6M3 12h18',
   image: 'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M15 8h1',
   shield: 'M12 2l8 4v6q0 6-8 10-8-4-8-10V6ZM8 12l3 3 5-6',
@@ -43,7 +45,7 @@ mast.innerHTML = `<div class="topline">
   )
   .join('')}</nav>
 <div class="tools"><button class="circle" aria-label="Search films" id="open-search">${icon('search')}</button><button class="circle" aria-label="Notifications" id="open-news">${icon('bell')}</button>
-<button class="profile-link" data-n="account" onclick="accountMenu()">${icon('account')}Account</button></div></div>
+<button class="profile-link" data-n="account" onclick="accountMenu()" aria-haspopup="dialog">${icon('account')}Account</button></div></div>
 <dialog class="popover" aria-labelledby="pop-title"><button class="circle" aria-label="Close" onclick="this.closest('dialog').close()">${icon('close')}</button><div id="pop-content"></div></dialog>`;
 async function openSection(id) {
   if (id === 'calendar') return location.assign('/showtimes');

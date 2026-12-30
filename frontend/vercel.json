@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "installCommand": "npm ci",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://cineseat-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://cineseat-api-5ckc.onrender.com/api/:path*" },
     { "source": "/((?!src/|assets/|logos/).*)", "destination": "/index.html" }
   ]
 }

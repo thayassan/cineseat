@@ -149,7 +149,7 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
       'sell',
       `<p class="sale-show"><strong>${esc(s.title)}</strong> · ${esc(s.name)}<br>${esc(s.show_date)} · ${esc(s.time_label)}</p><div class="desk-fields">${selectField('adult', 'Adults', tickets, '1')}${selectField('child', 'Children', tickets, '0')}</div>
     <p>Choose adult seats first, then child seats. Up to eight per sale.</p>
-    <div class="map"><div class="seats"></div></div><div class="screen">SCREEN</div>
+    <button type="button" data-model>Interactive seat map</button><div class="map"><div class="seats"></div></div><div class="screen">SCREEN</div>
     <p class="desk-note">Standard · ${money(s.prices.S.adult)} / ${money(s.prices.S.child)}<br>Premium · ${money(s.prices.P.adult)} / ${money(s.prices.P.child)}</p>${extraFares(layout, s.prices)}
     <div class="desk-fields">${field('name', 'Name (optional)', '', 'maxlength="80"')}${field('phone', 'Phone (optional)', '', 'type="tel" maxlength="24"')}
     ${selectField('method', 'Payment received', [
@@ -220,6 +220,17 @@ staffPages['/admin/sales'] = (root, { items }, access, reload) => {
       else return notify('Choose enough tickets for these seats.');
       paint();
     };
+    form.querySelector('[data-model]').onclick = () =>
+      staffSeatMap(
+        s,
+        () => seats,
+        s.taken,
+        (id) => {
+          Array.from(map.querySelectorAll('[data-seat]'))
+            .find((x) => x.dataset.seat === id)
+            ?.click();
+        },
+      );
     form.onchange = paint;
     paint();
     onSubmit(area, '#sell', async (values) => {

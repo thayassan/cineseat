@@ -1313,7 +1313,7 @@ ${
       }
       function draw() {
         const match = types(original) === types(seats.filter((x) => picked.includes(x.id)));
-        target.innerHTML = `<p>Required · ${original.map((x) => hallTypes[x.type]).join(', ')}</p>${mapHTML(dst, r.taken, [], picked)}<p>Selected · ${esc(picked.join(', ') || 'None')} · Original price ${money(t.total)}</p>
+        target.innerHTML = `<p>Required · ${original.map((x) => hallTypes[x.type]).join(', ')}</p>${btn('model', 'Interactive seat map')}${mapHTML(dst, r.taken, [], picked)}<p>Selected · ${esc(picked.join(', ') || 'None')} · Original price ${money(t.total)}</p>
 ${match ? '' : notice('Select seats matching all original categories.')}
 <label><input name="accepted" type="checkbox"> Customer agreed to this screening and seats. I will share the updated ticket. No email is sent automatically.</label>
 ${btn('confirm', 'Confirm transfer', 'class="play" disabled')}`;
@@ -1324,6 +1324,17 @@ ${btn('confirm', 'Confirm transfer', 'class="play" disabled')}`;
       target.onclick = (e) => {
         const b = e.target.closest('button');
         if (!b || busy) return;
+        if (b.dataset.do === 'model')
+          return staffSeatMap(
+            { ...hall(dst.hall_id), title: dst.film },
+            () => picked,
+            r.taken,
+            (id) => {
+              Array.from(target.querySelectorAll('[data-seat]'))
+                .find((x) => x.dataset.seat === id)
+                ?.click();
+            },
+          );
         const id = b.dataset.seat;
         if (id) {
           const group = C.group(seats, id);

@@ -131,6 +131,18 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         );
       }
       if (path.startsWith('/api/ticket/')) {
+        if (request.method() === 'POST' && request.postDataJSON().cmd !== 'pdf') {
+          const args = request.postDataJSON();
+          return ok(
+            (
+              await users[user].query('select my_ticket($1,$2,$3) b', [
+                path.split('/').at(-1),
+                args.cmd,
+                args,
+              ])
+            ).rows[0].b,
+          );
+        }
         const b = (
           await users[user].query("select my_ticket($1,'read','{}') b", [path.split('/').at(-1)])
         ).rows[0].b;
@@ -672,6 +684,46 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     await page.setViewportSize({ width, height: 800 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  const slot = (
+    await root.query(
+      'select film_id film,hall_id hall,(cs.today()+21)::text date from shows where id=(select show_id from bookings where code=$1)',
+      [page.url().split('/').at(-1)],
+    )
+  ).rows[0];
+  await users[1].query("select manage_cinema($1,'show',$2)", [
+    org,
+    { action: 'plan', slots: [{ ...slot, time: '14:00', duration: 120, format: '2D' }] },
+  ]);
+  await button('Change seats').click();
+  await page.locator('.hm-grid [data-state=Current]').first().waitFor();
+  assert.equal(await page.locator('.hm-grid [data-state=Current]').count(), 2);
+  assert.equal(await page.locator('.swap [role=alert]').textContent(), '');
+  assert.ok(await page.locator('.swap').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await button('3D view').click();
+  await page.frameLocator('dialog iframe').locator('canvas').first().waitFor();
+  await button('2D').click();
+  await button('Best available').click();
+  await page.locator('.remaining').getByText(/Held/).waitFor();
+  await button('Preview from seat').click();
+  await page.frameLocator('dialog iframe').locator('canvas').first().waitFor();
+  await button('2D').click();
+  await button('Confirm seat change').click();
+  await page.locator('.swap').waitFor({ state: 'detached' });
+  await page
+    .getByText(/Ticket updated/)
+    .first()
+    .waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await button('Reschedule').click();
+  await page.locator('.swap-show').last().click();
+  await page.locator('.hm-grid button').first().waitFor();
+  await button('Centre').click();
+  await button('Review changes').click();
+  await page.locator('.swap input').check();
+  await button('Confirm reschedule').click();
+  await page.locator('.swap').waitFor({ state: 'detached' });
+  await page.locator('.receipt').waitFor();
+  assert.equal(await button('Reschedule').count(), 0);
   await button('Show QR').click();
   await page.locator('dialog .qr svg').waitFor();
   await button('Close').click();

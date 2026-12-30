@@ -206,79 +206,348 @@ function showPass(b, result) {
     }
   };
 }
+
 async function changePass(b, cmd, send) {
-  await loadCatalogue();
   const same = cmd === 'seat',
-    shows = C.shows.filter(
-      (s) => s.film === b.filmId && (s.id === b.show) === same && ticketDate(s) > Date.now(),
-    );
-  if (!shows.length) return passDialog('No eligible showtimes available.');
+    types = b.seatTypes.split(',').map((t) => t.trim()),
+    need = types.length;
+  const date = (s) =>
+    new Date(ticketDate(s)).toLocaleString('en-GB', {
+      timeZone: 'Asia/Colombo',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  const movie = C.films.find((x) => x.id === b.filmId);
   const dialog =
-    passDialog(`<h2>${same ? 'Change seats' : 'Reschedule'}</h2><p>Original · ${esc(b.date)} ${esc(b.time)} · ${esc(b.seats.join(', '))}</p>
- <select aria-label="Screening">${shows.map((s, i) => `<option value="${i}">${esc([s.date, s.time, C.hallNames[s.hall], s.version].join(' · '))}</option>`).join('')}</select>
- <p>Choose ${b.seats.length} seats of the original categories (${esc(b.seatTypes)}). Your total stays ${money(b.total)}. No extra charge.</p>
- <div class="pass-map"></div><p id="chosen"></p><button class="main" disabled>Confirm change</button>`);
-  const select = dialog.querySelector('select'),
-    map = dialog.querySelector('.pass-map'),
-    confirmButton = dialog.querySelector('.main'),
-    note = dialog.querySelector('[role=alert]');
-  select.onchange = async () => {
-    const s = shows[select.value],
-      chosen = [];
-    map.textContent = 'Loading seats…';
-    confirmButton.disabled = true;
-    note.textContent = '';
-    dialog.querySelector('#chosen').textContent = '';
-    const status = await api('/api/taken?show=' + encodeURIComponent(s.id));
-    if (s !== shows[select.value]) return;
-    if (status.error || !status.open) {
-      map.textContent = status.error || 'Sales closed';
+    passDialog(`<header>${movie ? `<img ${imageAttrs(movie)}>` : ''}<div><h2>${same ? 'Change seats' : 'Reschedule'}</h2><strong>${esc(b.film)}</strong><small>${date(b)} · ${esc(b.hall)} · ${esc(b.seats.join(', '))}</small></div></header>
+ <nav></nav><section class="swap-body">Checking availability…</section><footer></footer>`);
+  dialog.classList.add('swap');
+  dialog.setAttribute('aria-label', same ? 'Change seats' : 'Reschedule');
+  const find = (s) => dialog.querySelector(s),
+    body = find('.swap-body'),
+    footer = find('footer'),
+    error = find('[role=alert]');
+  footer.before(error);
+  let show,
+    selected = [],
+    status,
+    map,
+    stage,
+    hold,
+    expires,
+    busy = false,
+    epoch = 0,
+    polling = false,
+    choices = [];
+  const current = same ? b.seats : [];
+  const available = (s) => api('/api/taken?show=' + encodeURIComponent(s.id));
+  const unchanged = () =>
+    same && selected.length === need && selected.every((id) => current.includes(id));
+  const action = (key, label) => `<button data-action="${key}">${label}</button>`;
+  function go(n) {
+    epoch++;
+    stage = n;
+    map?.destroy();
+    map = null;
+    error.textContent = '';
+    body.replaceChildren();
+    footer.replaceChildren();
+    find('nav').innerHTML = same
+      ? ''
+      : ['Showtime', 'Seats', 'Review']
+          .map((v, i) => `<span class="${i + 1 === stage ? 'on' : ''}">${i + 1}. ${v}</span>`)
+          .join('');
+  }
+  async function release() {
+    const old = hold;
+    hold = null;
+    if (old) await send('release', { hold: old });
+  }
+  const timer = setInterval(() => {
+    if (!dialog.isConnected) {
+      clearInterval(timer);
+      map?.destroy();
+      if (hold && !busy) release();
       return;
     }
-    const seats = C.seats(s.hall);
-    map.innerHTML = seats
-      .filter((t) => t.type !== 'X')
-      .map(
-        (t) =>
-          `<button title="${esc(t.type)}" data-label="${esc(t.id)}" aria-pressed="false" ${status.taken.includes(t.id) && !(same && b.seats.includes(t.id)) ? 'disabled' : ''}>${esc(t.id)} · ${esc(t.type)}</button>`,
-      )
-      .join('');
-    map.onclick = (e) => {
-      const id = e.target.dataset.label;
-      if (!id) return;
-      const group = C.group(seats, id);
-      if (chosen.includes(id)) group.forEach((x) => chosen.splice(chosen.indexOf(x), 1));
-      else if (
-        chosen.length + group.length <= b.seats.length &&
-        group.every((x) => !status.taken.includes(x) || (same && b.seats.includes(x)))
-      )
-        chosen.push(...group);
-      map
-        .querySelectorAll('button')
-        .forEach((el) => el.setAttribute('aria-pressed', chosen.includes(el.dataset.label)));
-      dialog.querySelector('#chosen').textContent = 'New seats · ' + chosen.join(', ');
-      confirmButton.disabled = chosen.length !== b.seats.length;
+    if (hold && !busy) {
+      const seconds = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+      find('.remaining').textContent =
+        'Held ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      if (!seconds) {
+        hold = null;
+        selected = [];
+        pickSeats();
+        error.textContent = 'Replacement hold expired. Your original seats are safe.';
+      }
+    }
+  }, 500);
+  const refresh = setInterval(() => {
+    if (!dialog.isConnected) return clearInterval(refresh);
+    if (stage === 2 && !busy) sync();
+  }, 8000);
+  dialog.addEventListener('close', () => {
+    epoch++;
+    map?.destroy();
+    clearInterval(timer);
+    clearInterval(refresh);
+    if (!busy) release();
+  });
+  dialog.oncancel = (e) => {
+    if (busy) e.preventDefault();
+  };
+  function lock(value) {
+    busy = value;
+    body.inert = value;
+    footer.inert = value;
+    find('form button').disabled = value;
+  }
+  function times() {
+    go(1);
+    body.innerHTML =
+      '<h3>Choose a new showtime</h3>' +
+      choices
+        .map(
+          (s, i) =>
+            `<button class="swap-show" data-show="${i}"><strong>${date(s)} · ${esc(C.hallNames[s.hall])}</strong><small>${esc(s.version)} · <span>Checking seats…</span></small></button>`,
+        )
+        .join('');
+    footer.innerHTML = 'One reschedule per booking · Same ticket price';
+    const version = epoch;
+    const queue = Array.from(body.querySelectorAll('[data-show]'));
+    async function load() {
+      while (queue.length && version === epoch && dialog.open) {
+        const btn = queue.shift(),
+          s = choices[btn.dataset.show],
+          r = await available(s);
+        const free = C.seats(s.hall).filter((t) => !r.taken.includes(t.id));
+        const fits = types.every(
+          (t) => free.filter((x) => x.type === t).length >= types.filter((x) => x === t).length,
+        );
+        btn.disabled = !r.error && (!r.open || !fits);
+        btn.querySelector('span').textContent = r.error
+          ? 'Retry'
+          : !r.open
+            ? 'Closed'
+            : !fits
+              ? 'No matching seats'
+              : free.length + ' seats available';
+      }
+    }
+    load();
+    load();
+  }
+  async function sync() {
+    if (polling === epoch + 1) return;
+    polling = epoch + 1;
+    const before = hold;
+    const version = epoch,
+      r = await available(show);
+    if (version === epoch) polling = false;
+    if (version !== epoch || busy || before !== hold || !dialog.open) return;
+    if (r.error || !r.open) {
+      error.textContent = r.error || 'Sales closed. Your original ticket is unchanged.';
+      status = null;
+      find('[data-action=next]').disabled = true;
+      return;
+    }
+    if (!status && error.textContent !== 'Replacement hold expired. Your original seats are safe.')
+      error.textContent = '';
+    const own = (x) => current.includes(x) || (hold && selected.includes(x) && r.held?.includes(x));
+    status = {
+      ...r,
+      taken: r.taken.filter((x) => !own(x)),
+      held: r.held?.filter((x) => !own(x)),
     };
-    confirmButton.onclick = async () => {
-      confirmButton.disabled = true;
-      select.disabled = true;
-      map.inert = true;
-      const r = await send('move', {
-        destination: s.id,
-        from: b.show,
-        seats: chosen,
-        accepted: true,
-      });
-      if (r.error) {
-        note.textContent = r.error;
-        confirmButton.disabled = false;
-        select.disabled = false;
-        map.inert = false;
+    if (
+      selected.some(
+        (id) =>
+          status.taken.includes(id) || (hold && !current.includes(id) && !r.held?.includes(id)),
+      )
+    ) {
+      release();
+      selected = [];
+      error.textContent = 'A selected seat is unavailable. Choose again.';
+    }
+    paint();
+  }
+  function valid(t) {
+    return status && types.includes(t.type) && !status.taken.includes(t.id);
+  }
+  function paint() {
+    map?.update(selected, status, valid);
+    find('.new-seats').textContent = selected.join(', ') || 'Choose ' + need;
+    find('[data-action=next]').disabled = !hold || unchanged();
+  }
+  function comparison() {
+    footer.innerHTML = `<div><small>Current → New</small>${esc(b.seats.join(', '))} → <b class="new-seats">${esc(selected.join(', '))}</b></div><div><small>No extra charge</small>${money(b.total)} · <span class="remaining"></span></div>
+ ${stage === 3 ? action('edit', 'Edit seats') : same ? action('keep', 'Keep current seat' + (need > 1 ? 's' : '')) : action('back', 'Back')}
+ <button class="main" data-action="next" disabled>${stage === 3 ? 'Confirm reschedule' : same ? 'Confirm seat change' : 'Review changes'}</button>`;
+  }
+  async function choose(ids) {
+    if (busy || !status) return;
+    const layout = C.seats(show.hall),
+      remaining = types.slice();
+    for (const id of ids) {
+      const seat = layout.find((t) => t.id === id),
+        i = remaining.indexOf(seat?.type);
+      if (!seat || !valid(seat) || i < 0) {
+        error.textContent = 'Choose seats matching your ticket categories.';
         return;
       }
-      dialog.close();
-      ticketPage(routePath() === '/booking/result');
-    };
+      remaining.splice(i, 1);
+    }
+    lock(true);
+    error.textContent = '';
+    await release();
+    selected = ids;
+    if (ids.length === need && !unchanged()) {
+      const r = await send('hold', {
+        from: b.show,
+        original: b.seats,
+        destination: show.id,
+        seats: ids,
+      });
+      if (!dialog.open || !dialog.isConnected) {
+        if (r.hold) send('release', { hold: r.hold });
+        return;
+      }
+      if (r.error) {
+        selected = [];
+        error.textContent = r.error;
+      } else {
+        hold = r.hold;
+        expires = Date.now() + Date.parse(r.expires) - Date.parse(r.now);
+      }
+    } else if (unchanged()) error.textContent = 'Choose a different seat to continue.';
+    find('.remaining').textContent = '';
+    lock(false);
+    paint();
+    if (!hold) sync();
+  }
+  function toggle(id) {
+    if (!status) return;
+    const layout = C.seats(show.hall),
+      group = C.group(layout, id);
+    if (selected.includes(id)) return choose(selected.filter((x) => !group.includes(x)));
+    let keep = selected.slice();
+    if (keep.length === need) {
+      const type = layout.find((x) => x.id === id)?.type;
+      const replace = keep.find((x) => layout.find((t) => t.id === x)?.type === type);
+      if (replace) keep = keep.filter((x) => !C.group(layout, replace).includes(x));
+    }
+    choose([...keep, ...group]);
+  }
+  async function pickSeats(preserve = false) {
+    go(2);
+    status = null;
+    if (!preserve) selected = [];
+    body.innerHTML = `<p>${date(show)} · ${esc(C.hallNames[show.hall])} · ${esc(show.version)}</p>
+ <strong>Choose ${need} ${esc([...new Set(types)].map((t) => hallTypes[t] + (new Set(types).size > 1 ? ' × ' + types.filter((x) => x === t).length : '')).join(', '))} seat${need === 1 ? '' : 's'}</strong>
+ <div class="swap-suggest">${['Best available', 'Centre', 'Aisle', 'Front', 'Back', ...(need > 1 ? ['Together'] : [])].map((x) => `<button data-pref="${x}">${x}</button>`).join('')}</div>
+ <div class="hm"></div><small class="swap-key">${same ? '<b>● Current</b> · ' : ''}<em>✓ New</em> · Available · Grey booked · Orange held · Red maintenance</small>
+ <small>Your original seats stay booked until you confirm.</small>`;
+    comparison();
+    map = mountHallMap(find('.hm'), show, b.film, current, toggle);
+    await sync();
+    if (
+      !same &&
+      status &&
+      stage === 2 &&
+      b.seats.every((id) => C.seats(show.hall).some((t) => t.id === id && valid(t)))
+    ) {
+      const button = document.createElement('button');
+      button.textContent = 'Use ' + b.seats.join(', ');
+      button.onclick = () => choose(b.seats.slice());
+      find('.swap-suggest').prepend(button);
+    }
+  }
+  dialog.onclick = async (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || busy) return;
+    if (btn.dataset.show !== undefined) {
+      show = choices[btn.dataset.show];
+      return pickSeats();
+    }
+    if (btn.dataset.pref && status) {
+      const ids = seatSuggestion(
+        C.seats(show.hall),
+        C.halls[show.hall],
+        types,
+        valid,
+        current,
+        btn.dataset.pref,
+      );
+      if (!ids) {
+        error.textContent =
+          'No matching adjacent seats. Select seats individually or try another time.';
+        return;
+      }
+      await choose(ids);
+      map?.centre(ids[0]);
+      return;
+    }
+    const key = btn.dataset.action;
+    if (key === 'keep') return dialog.close();
+    if (key === 'edit') return pickSeats(true);
+    if (key === 'back') {
+      lock(true);
+      await release();
+      lock(false);
+      return times();
+    }
+    if (key !== 'next' || !hold || expires <= Date.now()) return;
+    if (stage === 2 && !same) {
+      go(3);
+      body.innerHTML = `<h3>Review your change</h3>${[b, show].map((s, i) => `<article><small>${i ? 'New' : 'Original'}</small><strong>${date(s)} · ${esc(i ? C.hallNames[s.hall] : b.hall)}</strong><p>${esc(i ? s.version : [b.format, b.audio].filter(Boolean).join(' · '))} · Seats ${esc((i ? selected : b.seats).join(', '))}</p></article>`).join('')}
+ <label><input type="checkbox"> I accept this change and understand I can only reschedule once.</label>`;
+      comparison();
+      find('input').onchange = (e) => (find('[data-action=next]').disabled = !e.target.checked);
+      return;
+    }
+    lock(true);
+    const r = await send('move', {
+      from: b.show,
+      original: b.seats,
+      destination: show.id,
+      seats: selected,
+      accepted: true,
+      hold,
+    });
+    if (r.error) {
+      lock(false);
+      error.textContent = r.error + ' Refresh your ticket before retrying.';
+      return;
+    }
+    hold = null;
+    dialog.close();
+    await ticketPage(routePath() === '/booking/result');
+    notify('Ticket updated · ' + b.seats.join(', ') + ' → ' + selected.join(', '));
   };
-  select.onchange();
+  try {
+    await loadCatalogue();
+  } catch {
+    error.textContent = 'Could not refresh showtimes. Close and try again.';
+    body.textContent = '';
+    return;
+  }
+  if (!dialog.open) return;
+  choices = C.shows.filter(
+    (s) =>
+      s.film === b.filmId &&
+      (s.id === b.show) === same &&
+      ticketDate(s) > Date.now() + (same ? 0 : Math.max(0, ticketDate(b) - Date.parse(b.moveBy))),
+  );
+  if (!choices.length) {
+    body.textContent = 'No eligible showtimes available. Your original ticket stays booked.';
+    return;
+  }
+  if (same) {
+    show = choices[0];
+    pickSeats();
+  } else times();
 }

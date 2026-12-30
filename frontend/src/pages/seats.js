@@ -38,18 +38,9 @@ raw.draw = () => {
     `<div class="pills" role="group" aria-label="Seat view">${['3d', '2d'].map((m) => `<button class="${mode == m ? 'on' : ''}" aria-pressed="${mode == m}" onclick="setMode('${m}')">${m.toUpperCase()} view</button>`).join('')}</div>`,
   );
   if (mode != '3d' || !window.SEAT3D) return;
-  const f = document.createElement('iframe');
+  const f = hallFrame(show, C.films.find((x) => x.id === S.film).title, map, state());
   f.id = 'hall3d';
-  f.title = '3D seat map. Use 2D view for keyboard booking.';
   f.dataset.key = key;
-  const cfg = {
-    prices: ratesFor(S.show),
-    title: C.films.find((x) => x.id == S.film).title,
-    cols: C.halls[show.hall][0].length,
-    seats: map,
-    ...state(),
-  };
-  f.srcdoc = SEAT3D.replace('__CFG__', () => JSON.stringify(cfg).replace(/</g, '\\u003c'));
   const tools = q('#app .counts').nextElementSibling,
     legend = tools.nextElementSibling;
   q('.map').replaceWith(f);

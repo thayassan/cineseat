@@ -31,8 +31,28 @@ test('ticket ownership, seat changes, rollback, reschedule limit, notifications 
   assert.equal(mail.ticket.code, b.code);
   assert.equal((await tickets.pdf(mail.ticket)).slice(0, 4).toString(), '%PDF');
   await buy(destination, 'A2');
-  const change = (to, seat, src = from) =>
-    run('move', { from: src, destination: to, seats: [seat], accepted: true });
+  const change = async (to, seat, src = from) => {
+    const args = { from: src, destination: to, seats: [seat], accepted: true };
+    const reservation = await run('hold', args);
+    assert.ok(reservation.hold);
+    return run('move', { ...args, hold: reservation.hold });
+  };
+  const args = { from, destination, seats: ['A3'], accepted: true };
+  await assert.rejects(run('hold', { ...args, original: ['A4'] }), /changed/);
+  const held = await run('hold', args);
+  const state = async () =>
+    (await root.query('select checkout_status($1,$2) s', [org, destination])).rows[0].s;
+  assert.deepEqual((await state()).held, ['A3']);
+  assert.ok(Date.parse(held.expires) - Date.parse(held.now) <= 300000);
+  await assert.rejects(buy(destination, 'A3'));
+  await assert.rejects(run('move', { ...args, hold: held.hold, seats: ['A4'] }));
+  assert.deepEqual((await run('read')).seats, ['A1']);
+  await run('release', { hold: held.hold });
+  assert.deepEqual((await state()).held, []);
+  const expired = await run('hold', args);
+  await root.query("update cs.checkout_holds set expires=now()-interval '1 second'");
+  await assert.rejects(run('move', { ...args, hold: expired.hold }));
+  assert.deepEqual((await run('read')).seats, ['A1']);
   await change(from, 'A2');
   await assert.rejects(change(destination, 'A2'));
   assert.equal((await run('read')).show, from);

@@ -24,6 +24,7 @@ async function loadCatalogue() {
           id: s.id,
           date: s.show_date || C.today(),
           time: s.time_label,
+          starts: s.starts_at,
           deadline: s.deadline,
           version: [s.audio, s.subtitles && s.subtitles + ' subtitles', s.format]
             .filter(Boolean)

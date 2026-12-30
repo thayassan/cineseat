@@ -14,7 +14,12 @@ const routes = {
   'GET settings': [owners, 'own_cinema', 'settings'],
   'POST settings': [owners, 'own_cinema', 'save_settings', 'name default_language'],
   'GET branding': [owners, 'own_cinema', 'branding'],
-  'POST branding': [owners, 'own_cinema', 'save_branding', 'logo_url primary_color secondary_color'],
+  'POST branding': [
+    owners,
+    'own_cinema',
+    'save_branding',
+    'logo_url primary_color secondary_color',
+  ],
   'GET security': [owners, 'own_cinema', 'security'],
   'POST security': [owners, 'own_cinema', 'security_change', 'action id'],
   'GET data-export': [owners, 'own_cinema', 'data-export'],
@@ -26,17 +31,23 @@ const routes = {
     'save_banner',
     'id enabled starts ends priority seconds desktop mobile',
   ],
+  'GET tmdb': [management, 'tmdb', 'lookup', 'q id'],
   'GET films': [management, 'manage_cinema', 'films'],
   'POST films': [
     management,
     'manage_cinema',
     'film',
-    'action id title genre language runtime about poster',
+    'action id title genre language runtime about poster image tmdb_id original_title director cast released trailer certificate publication',
   ],
   'GET halls': [management, 'manage_cinema', 'halls'],
   'POST halls': [management, 'manage_cinema', 'hall', 'action id name rows'],
   'GET shows': [management, 'manage_cinema', 'shows'],
-  'POST shows': [management, 'manage_cinema', 'show', 'action id film hall date time duration'],
+  'POST shows': [
+    management,
+    'manage_cinema',
+    'show',
+    'action id film hall date time duration audio subtitles format',
+  ],
   'GET pricing': [management, 'manage_cinema', 'pricing'],
   'POST pricing': [management, 'manage_cinema', 'price', 'id Sadult Schild Padult Pchild'],
   'GET customers': [management, 'manage_cinema', 'customers'],
@@ -114,8 +125,24 @@ module.exports = async (ctx) => {
   const args =
     req.method === 'GET'
       ? Object.fromEntries(url.searchParams)
-      : await readJson(req, op === 'save_banner' ? 705000 : 5000);
+      : await readJson(req, op === 'save_banner' ? 705000 : op === 'film' ? 16000 : 5000);
   validate(op, args, fields);
+  if (fn === 'tmdb') {
+    const { q, id } = args;
+    if (!(
+      (id === undefined && q?.trim().length >= 2 && q.length <= 120) ||
+      (q === undefined && /^[1-9][0-9]{0,9}$/.test(id))
+    ))
+      throw new HttpError(400, 'Enter a film title or movie ID.');
+    ctx.limit(ctx.cfg, req, 'movie-lookup', 90, 60000);
+    try {
+      if (ctx.cfg.tmdbKey)
+        return ok(res, await require('../services/tmdb').lookup(ctx.cfg.tmdbKey, args));
+    } catch {
+      /* Never return provider URLs or credentials. */
+    }
+    throw new HttpError(503, 'TMDB unavailable. Retry or enter film details manually.');
+  }
   if (op === 'membership' && args.action === 'invite') {
     args.email = String(args.email || '')
       .trim()
@@ -138,7 +165,9 @@ module.exports = async (ctx) => {
       throw new HttpError(
         409,
         error.code === '23505'
-          ? 'Already reserved. Refresh availability and try again.'
+          ? op === 'film'
+            ? 'This TMDB film already exists in your library.'
+            : 'Already reserved. Refresh availability and try again.'
           : error.message,
       );
     if (/^22|^23/.test(error.code)) throw new HttpError(400, 'Check the information entered.');

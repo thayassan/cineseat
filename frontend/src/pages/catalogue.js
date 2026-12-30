@@ -99,7 +99,10 @@ function quickBook() {
     time.replaceChildren(
       ...showsFor(films[movie.value])
         .filter((s) => s.date === day.value)
-        .map((s) => new Option([s.time, C.hallNames[s.hall]].filter(Boolean).join(' · '), s.id)),
+        .map(
+          (s) =>
+            new Option([s.time, C.hallNames[s.hall], s.version].filter(Boolean).join(' · '), s.id),
+        ),
     );
   };
   movie.onchange = () => {
@@ -139,7 +142,10 @@ function featureMarkup(films) {
 raw.home = () => {
   nav('home');
   if (!C.films.length)
-    return staticPage('Now showing', '<p>No films available yet.</p><a href="/help">Booking help</a>');
+    return staticPage(
+      'Now showing',
+      '<p>No films available yet.</p><a href="/help">Booking help</a>',
+    );
   const films = featuredFilms(),
     trailers = C.films.filter((f) => f.trailer);
   app.innerHTML =
@@ -237,6 +243,7 @@ raw.film = (id) => {
     .filter(Boolean);
   const shows = showsFor(f);
   app.innerHTML = `<section class="detail">${artwork(f, {}, true)}<img ${imageAttrs(f)}><div><a href="/movies">${icon('left')} Movies</a><h1>${esc(f.title)}</h1>${metadata(f)}<p>${esc(f.about)}</p>
+ ${f.director ? '<p>Directed by ' + esc(f.director) + '</p>' : ''}${f.certificate ? '<p>Age rating · ' + esc(f.certificate) + '</p>' : ''}
  ${f.released ? `<p>In cinemas · ${esc(f.released)}</p>` : ''}
  <div class="row">${f.score ? `<span class="score">${esc(String(f.score))}%</span>` : ''}${saveButton(f)}${trailerButton(f)}</div></div></section>
  <h2>Showtimes</h2><div class="pills dates"></div><div class="row times"></div>
@@ -267,7 +274,7 @@ raw.film = (id) => {
         const b = document.createElement('button');
         b.dataset.left = s.id;
         const price = 'From LKR ' + ratesFor(s.id).S.child.toLocaleString();
-        b.innerHTML = `<strong>${esc(s.time)} · ${esc(C.hallNames[s.hall] || 'Cinema')}</strong><small>${price}</small>`;
+        b.innerHTML = `<strong>${esc(s.time)} · ${esc(C.hallNames[s.hall] || 'Cinema')}</strong><small>${esc(s.version)}</small><small>${price}</small>`;
         b.onclick = () => pick(f.id, s.id);
         times.append(b);
         api('/api/taken?show=' + encodeURIComponent(s.id)).then((r) => {

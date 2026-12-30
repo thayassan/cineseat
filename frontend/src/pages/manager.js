@@ -25,37 +25,6 @@ const archiveAction = (b, what) =>
 const editor = (id, body, label, action = 'save') =>
   `<form data-id="${esc(id)}" data-action="${action}">${body}${submitButton(label)}<p role="status"></p></form>`;
 
-staffPages['/admin/films'] = (root, { items }, access, reload) => {
-  const form = (f) => {
-    const [, language, genre] = (f.meta || '').split(' • ');
-    const runtime = String(f.runtime || '');
-    const minutes =
-      (Number(runtime.match(/(\d+)\s*h/)?.[1]) || 0) * 60 +
-      (Number(runtime.match(/(\d+)\s*m/)?.[1]) || 0);
-    return editor(
-      f.id,
-      field('title', 'Title', f.title, 'required maxlength="120"') +
-        `<div class="desk-fields">${field('language', 'Language', language || 'English')}${field('genre', 'Genre', genre)}${field('runtime', 'Runtime in minutes', minutes || '', 'type="number" min="1" max="999" required')}</div>
-    <label>Synopsis<textarea name="about" maxlength="1200">${esc(f.about)}</textarea></label>` +
-        field(
-          'poster',
-          'TMDB poster URL (optional)',
-          f.poster || '',
-          'type="url" placeholder="https://image.tmdb.org/…"',
-        ),
-      f.id ? 'Save film' : 'Add film',
-    );
-  };
-  root.innerHTML =
-    `<details open><summary>Add a film</summary>${form({})}</details><h2>Film library</h2>` +
-    cards(
-      items,
-      (f) =>
-        `<details><summary>${esc(f.title)} · ${f.active && !f.hidden ? 'Published' : 'Archived'}</summary>${form(f)}${archiveAction(f, 'film')}</details>`,
-      'No films yet. Add one above.',
-    );
-  wireChanges(root, 'films', reload);
-};
 staffPages['/admin/halls'] = (root, { items }, access, reload) => {
   root.innerHTML =
     editor(
@@ -102,11 +71,13 @@ staffPages['/admin/shows'] = (root, { films, halls, today, items }, access, relo
             'film',
             'Film',
             films.map((f) => [f.id, f.title]),
+            new URLSearchParams(location.search).get('film'),
           )}${selectField(
             'hall',
             'Hall',
             halls.map((h) => [h.id, h.name]),
           )}</div>
+  <div class="desk-fields">${field('audio', 'Audio language', '', 'maxlength="40"')}${field('subtitles', 'Subtitles', '', 'maxlength="40"')}${selectField('format', 'Format', ['2D', '3D', 'IMAX', '4DX'])}</div>
   <div class="desk-fields">${field('date', 'Screening date', today, `type="date" min="${today}" required`)}${field('time', 'Start in Colombo', '', 'type="time" required')}${field('duration', 'Minutes including cleanup', 120, 'type="number" min="1" max="720" required')}</div>`,
           'Schedule show',
         )
@@ -115,7 +86,7 @@ staffPages['/admin/shows'] = (root, { films, halls, today, items }, access, relo
     cards(
       items,
       (s) =>
-        `<strong>${esc(s.film)}</strong><p>${esc(s.show_date)} · ${esc(s.time_label)} · ${esc(s.hall)}</p>${s.cancelled ? 'Cancelled' : deskAction(s.id, 'cancel', 'Cancel show', 'Cancel this show? It will be removed from sales.')}`,
+        `<strong>${esc(s.film)}</strong><p>${esc(s.show_date)} · ${esc(s.time_label)} · ${esc(s.hall)} · ${esc([s.audio, s.subtitles && s.subtitles + ' subtitles', s.format].filter(Boolean).join(' · '))}</p>${s.cancelled ? 'Cancelled' : deskAction(s.id, 'cancel', 'Cancel show', 'Cancel this show? It will be removed from sales.')}`,
       'No upcoming screenings.',
     );
   wireChanges(root, 'shows', reload);

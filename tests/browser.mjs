@@ -65,6 +65,24 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       'Access-Control-Allow-Methods': 'GET,POST',
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
+    if (path === '/api/admin/tmdb') {
+      const posters = ['a', 'b'].map((x) => 'https://image.tmdb.org/t/p/w500/' + x + '.jpg');
+      const data = url.searchParams.has('q')
+        ? { items: [{ id: 42, title: 'Island Lights', year: '2025', language: 'Tamil' }] }
+        : {
+            film: {
+              tmdb_id: '42',
+              title: 'Island Lights',
+              runtime: 109,
+              language: 'Tamil',
+              genre: 'Drama',
+              poster: posters[0],
+            },
+            posters,
+            backdrops: [],
+          };
+      return route.fulfill({ headers, json: { success: true, data } });
+    }
     if (!path.startsWith('/api/admin/')) {
       const ok = (data) => route.fulfill({ headers, json: { success: true, data } });
       const deny = () =>
@@ -73,7 +91,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       if (path === '/api/tenant') return ok({});
       if (path === '/api/taken') {
         const taken = (
-          await root.query('select seat_availability($1,$2) taken', [org, url.searchParams.get('show')])
+          await root.query('select seat_availability($1,$2) taken', [
+            org,
+            url.searchParams.get('show'),
+          ])
         ).rows[0].taken;
         return ok({ taken });
       }
@@ -99,8 +120,9 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         );
       }
       if (path.startsWith('/api/ticket/')) {
-        const b = (await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)]))
-          .rows[0].b;
+        const b = (
+          await users[user].query('select customer_ticket($1) b', [path.split('/').at(-1)])
+        ).rows[0].b;
         if (!b) return deny();
         return ok(b);
       }
@@ -263,14 +285,41 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     ]) {
       await visit('/admin/' + part);
       await check();
+      if (part === 'films') {
+        if (process.env.STAFF_PREVIEW)
+          await page.screenshot({ path: process.env.STAFF_PREVIEW + '/films-' + width + '.png' });
+        await page.locator('#new-film').click();
+        await field('title').fill('Island');
+        await page.getByRole('option', { name: /Island Lights/ }).waitFor();
+        await field('title').press('ArrowDown');
+        await field('title').press('Enter');
+        await button('Poster 2').click();
+        assert.ok((await field('poster').inputValue()).endsWith('/b.jpg'));
+        assert.equal(await field('runtime').inputValue(), '109');
+        await field('runtime').fill('111');
+        assert.ok(
+          await page.locator('.studio dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+        );
+        if (process.env.STAFF_PREVIEW)
+          await page.screenshot({ path: process.env.STAFF_PREVIEW + '/editor-' + width + '.png' });
+        if (width === 390) await button('Close editor').click();
+        else {
+          await button('Save draft').click();
+          await page.getByText('Changes saved.').waitFor();
+          await button('Edit Island Lights').click();
+          assert.equal(await field('runtime').inputValue(), '111');
+          await button('Close editor').click();
+        }
+      }
       assert.equal(await page.getByText('Not built yet').count(), 0);
     }
   }
   await visit('/admin/films');
+  await page.locator('#new-film').click();
   await field('title').fill('Test matinee');
   await field('genre').fill('Family');
   await field('runtime').fill('90');
-  await button('Add film').click();
+  await button('Publish film').click();
   await page
     .getByText(/Test matinee/)
     .first()
@@ -359,9 +408,13 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await go('/');
   const headline = page.locator('.spotlight h1');
   const first = await headline.textContent();
-  await page.waitForFunction((t) => document.querySelector('.spotlight h1').textContent !== t, first, {
-    timeout: 12500,
-  });
+  await page.waitForFunction(
+    (t) => document.querySelector('.spotlight h1').textContent !== t,
+    first,
+    {
+      timeout: 12500,
+    },
+  );
   await button('Pause slideshow').click();
   await button('Previous film').click();
   assert.equal(await headline.textContent(), first);
@@ -463,7 +516,10 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
       await check();
       await page.reload();
       await page.locator('[aria-current="page"]').waitFor();
-      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '/admin' + path);
+      assert.equal(
+        await page.locator('[aria-current="page"]').getAttribute('href'),
+        '/admin' + path,
+      );
       await page.getByRole('link', { name: path ? 'Dashboard' : 'Bookings', exact: true }).click();
       await page.waitForURL('**/admin' + (path ? '' : '/bookings'));
       await page.goBack();

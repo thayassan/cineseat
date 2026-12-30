@@ -23,16 +23,21 @@ async function loadCatalogue() {
           id: s.id,
           date: s.show_date || C.today(),
           time: s.time_label,
+          version: [s.audio, s.subtitles && s.subtitles + ' subtitles', s.format]
+            .filter(Boolean)
+            .join(' · '),
           hall: s.hall_id,
           film: s.film_id,
         }))
         .sort(
           (a, b) =>
-            a.date.localeCompare(b.date) || calendarTime(a.time).localeCompare(calendarTime(b.time)),
+            a.date.localeCompare(b.date) ||
+            calendarTime(a.time).localeCompare(calendarTime(b.time)),
         ),
     );
   for (const h of r.halls || []) C.rates[h.id] = h.prices || C.prices;
-  if (r.halls?.length) Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
+  if (r.halls?.length)
+    Object.assign(C.halls, Object.fromEntries(r.halls.map((h) => [h.id, h.rows])));
   return r;
 }
 let catalogReady = loadCatalogue();

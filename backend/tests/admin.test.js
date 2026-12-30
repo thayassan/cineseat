@@ -103,3 +103,12 @@ test('logout requests local session revocation before expiring both cookies', as
   await account(ctx, 'logout');
   assert.ok(cleared);
 });
+test('movie lookup requires management access and a valid query', async () => {
+  for (const role of ['counter', 'customer'])
+    await assert.rejects(admin(staffRequest('/api/admin/tmdb?q=film', null, role)), {
+      status: 403,
+    });
+  await assert.rejects(admin(staffRequest('/api/admin/tmdb?id=invalid', null, 'manager')), {
+    status: 400,
+  });
+});

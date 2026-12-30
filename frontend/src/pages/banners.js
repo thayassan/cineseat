@@ -1,6 +1,9 @@
 // Re-encode raster uploads on-device. Only bounded WebP bytes reach the API.
 async function prepareBanner(file, portrait) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)
+  if (
+    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+    file.size > 10 * 1024 * 1024
+  )
     throw Error('Choose a PNG, JPEG or WebP under 10 MB.');
   const image = await createImageBitmap(file);
   try {
@@ -50,12 +53,16 @@ staffPages['/admin/banners'] = (root, { items, today }, access, reload) => {
     '<div class="editor"></div>';
   const select = root.querySelector('select'),
     editor = root.querySelector('.editor');
+  const requested = new URLSearchParams(location.search).get('film');
+  const initial = items.findIndex((f) => f.id === requested);
+  if (initial >= 0) select.selectedIndex = initial;
   let version = 0;
   select.onchange = async () => {
     const f = items[select.selectedIndex],
       current = ++version;
     editor.innerHTML = notice('Loading preview…');
-    const existing = f.enabled == null ? {} : await adminApi('banners?id=' + encodeURIComponent(f.id));
+    const existing =
+      f.enabled == null ? {} : await adminApi('banners?id=' + encodeURIComponent(f.id));
     await catalogReady.catch(() => {});
     if (version !== current || !root.isConnected) return;
     if (existing.error) {

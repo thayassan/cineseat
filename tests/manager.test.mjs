@@ -28,7 +28,8 @@ test('manager scheduling, prices, customers, reports, cancellation and scoped hi
       runtime: 95,
     })
   ).id;
-  const hall = (await run('hall', { action: 'save', name: 'Test Hall', rows: ['WW.S', 'PP.P'] })).id;
+  const hall = (await run('hall', { action: 'save', name: 'Test Hall', rows: ['WW.S', 'PP.P'] }))
+    .id;
   const { today } = await run('shows');
   const form = { action: 'save', film, hall, date: today, time: '15:00', duration: 100 };
   const show = (await run('show', form)).id;
@@ -63,4 +64,32 @@ test('manager scheduling, prices, customers, reports, cancellation and scoped hi
   await run('film', { action: 'archive', id: film });
   await run('hall', { action: 'archive', id: hall });
   assert.equal((await run('audit-logs')).items.length, 9);
+});
+
+test('TMDB films stay private until published and retain staff edits', async (t) => {
+  const { org, users, rpc } = await fixture(t);
+  const run = (op, args = {}) => rpc(users[1], 'manage_cinema', op, args, org);
+  const film = {
+    action: 'save',
+    title: 'Island',
+    genre: 'Drama, Adventure',
+    language: 'Tamil',
+    runtime: 97,
+    tmdb_id: '123',
+    director: 'Local director',
+    released: '2021-05-20',
+    publication: 'draft',
+    poster: 'https://image.tmdb.org/t/p/w500/test.jpg',
+  };
+  const draft = await run('film', { title: 'Outline', action: 'save', publication: 'draft' });
+  await assert.rejects(run('film', { id: draft.id, action: 'restore' }), /Complete/);
+  const { id } = await run('film', film);
+  assert.equal((await run('films')).items.find((x) => x.id === id).draft, true);
+  assert.equal((await users[3].query('select id from public.films where id=$1', [id])).rowCount, 0);
+  await assert.rejects(run('film', film), /unique/);
+  await assert.rejects(run('film', { ...film, id, image: 'https://bad.example/x' }), /Check/);
+  await run('film', { ...film, id, publication: 'published', runtime: 104 });
+  const row = (await users[3].query('select * from public.films where id=$1', [id])).rows[0];
+  assert.equal(row.meta, '2021 • Tamil • Drama, Adventure • 104 min');
+  assert.equal(row.director, film.director);
 });

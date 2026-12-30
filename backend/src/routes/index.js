@@ -50,7 +50,7 @@ module.exports = async (ctx) => {
       hq = ctx.supabase.db.from('halls').select('id,name,rows,prices,cinema_name').eq('active', true),
       sq = ctx.supabase.db
         .from('shows')
-        .select('id,film_id,hall_id,show_date,time_label')
+        .select('id,film_id,hall_id,show_date,time_label,audio,subtitles,format')
         .eq('active', true)
         .eq('cancelled', false);
     if (org) {

@@ -37,8 +37,13 @@ for (const [role, pages] of Object.entries(roles)) {
     for (const key of Object.keys(admin.routes)) {
       const [method, name] = key.split(' ');
       const target =
-        { validate: 'check-in', checkin: 'check-in', cancel: 'films', access: 'dashboard' }[name] ||
-        name;
+        {
+          tmdb: 'films',
+          validate: 'check-in',
+          checkin: 'check-in',
+          cancel: 'films',
+          access: 'dashboard',
+        }[name] || name;
       const allowed = pages.includes(target) && !upcoming.includes(target);
       const org = randomUUID(),
         id = randomUUID();
@@ -76,7 +81,14 @@ for (const [role, pages] of Object.entries(roles)) {
         cfg: { organizationId: org },
         supabase: { client: () => client },
       };
-      if (allowed) {
+      if (allowed && name === 'tmdb') {
+        ctx.url.searchParams.set('q', 'Dune');
+        ctx.limit = () => {
+          called = true;
+        };
+        await assert.rejects(admin(ctx), { status: 503 }, key);
+        assert.ok(called);
+      } else if (allowed) {
         await admin(ctx);
         assert.equal(called, name !== 'access', key);
       } else {

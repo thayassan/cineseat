@@ -70,11 +70,23 @@ module.exports = async (ctx) => {
       fq = fq.eq('organization_id', org);
       hq = hq.eq('organization_id', org);
     }
-    const [{ data: fs, error: fe }, { data: hs, error: he }, { data: ss, error: se }, banners] =
-      await Promise.all([fq, hq, sq, ctx.supabase.db.rpc('active_banners', { p_org: org })]);
+    const [
+      { data: fs, error: fe },
+      { data: hs, error: he },
+      { data: ss, error: se },
+      banners,
+      preference,
+    ] = await Promise.all([
+      fq,
+      hq,
+      sq,
+      ctx.supabase.db.rpc('active_banners', { p_org: org }),
+      ctx.supabase.db.rpc('banner_mode', { p_org: org }),
+    ]);
     const dbFilms = fs || [];
     return ok(res, {
       films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
+      bannerMode: preference.data?.mode || 'Smart',
       banners: banners.data || [],
       halls: hs || [],
       shows: ss || [],

@@ -25,12 +25,7 @@ function seatButtons(map, rows, chosen, taken, handle) {
 const list = new Set();
 let last = '';
 const reminders = new Set();
-const soon = [['Avengers: Secret Wars', '17 December 2027', 265]];
-const offers = [
-  ['Student Tuesday', '20% off with a student ID.'],
-  ['Family Pack', 'Two adults and two children, one saving.'],
-  ['Bank Card Days', 'Discounts on selected cards.'],
-];
+const soon = [];
 function lastTicket() {
   return ticketPage(true);
 }

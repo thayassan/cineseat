@@ -32,7 +32,9 @@ mast.innerHTML = `<div class="topline">
 <nav aria-label="Cinema">${[
   ['home', 'Home'],
   ['movies', 'Movies'],
+  ['calendar', 'Showtimes'],
   ['list', 'My List'],
+  ['ticket', 'Tickets'],
   ['account', 'Account'],
 ]
   .map(
@@ -41,10 +43,12 @@ mast.innerHTML = `<div class="topline">
   )
   .join('')}</nav>
 <div class="tools"><button class="circle" aria-label="Search films" id="open-search">${icon('search')}</button><button class="circle" aria-label="Notifications" id="open-news">${icon('bell')}</button>
-<button class="profile-link" data-n="account" onclick="account()">${icon('account')}Account</button></div></div>
+<button class="profile-link" data-n="account" onclick="accountMenu()">${icon('account')}Account</button></div></div>
 <dialog class="popover" aria-labelledby="pop-title"><button class="circle" aria-label="Close" onclick="this.closest('dialog').close()">${icon('close')}</button><div id="pop-content"></div></dialog>`;
 async function openSection(id) {
-  if (id === 'account') return account();
+  if (id === 'calendar') return location.assign('/showtimes');
+  if (id === 'ticket') return location.assign('/account#my-bookings');
+  if (id === 'account') return accountMenu();
   const from = location.pathname;
   try {
     await catalogReady;

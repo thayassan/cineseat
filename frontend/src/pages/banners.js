@@ -30,7 +30,7 @@ staffPages['/admin/banners'] = (root, { items, today }, access, reload) => {
   const sides = ['desktop', 'mobile'];
   root.innerHTML =
     notice(
-      'Lower numbers appear first. Dates include the final day in Colombo. Without an active banner, the homepage features scheduled films or the catalogue.',
+      'Lower numbers appear first. Dates include the final day in Colombo. Smart adds bookable movies after staff picks. Automatic uses bookable movies. Manual shows staff picks only.',
     ) +
     selectField(
       'feature',
@@ -53,6 +53,30 @@ staffPages['/admin/banners'] = (root, { items, today }, access, reload) => {
     '<div class="editor"></div>';
   const select = root.querySelector('select'),
     editor = root.querySelector('.editor');
+  const modes = document.createElement('div');
+  modes.className = 'mode-line';
+  modes.innerHTML =
+    selectField('rotation', 'Homepage rotation', ['Smart', 'Automatic', 'Manual']) +
+    '<button type="button" disabled>Save mode</button><small role="status"></small>';
+  root.prepend(modes);
+  const choice = modes.querySelector('select'),
+    submitMode = modes.querySelector('button'),
+    message = modes.querySelector('small');
+  choice.disabled = true;
+  adminApi('banner-mode').then((r) => {
+    if (!r.mode) {
+      message.textContent = r.error || 'Mode unavailable';
+      return;
+    }
+    choice.value = r.mode;
+    choice.disabled = submitMode.disabled = false;
+  });
+  submitMode.onclick = async () => {
+    choice.disabled = submitMode.disabled = true;
+    const r = await adminApi('banner-mode', { mode: choice.value });
+    message.textContent = r.mode ? r.mode + ' mode saved' : r.error || 'Unable to save';
+    choice.disabled = submitMode.disabled = false;
+  };
   const requested = new URLSearchParams(location.search).get('film');
   const initial = items.findIndex((f) => f.id === requested);
   if (initial >= 0) select.selectedIndex = initial;
@@ -83,7 +107,7 @@ staffPages['/admin/banners'] = (root, { items, today }, access, reload) => {
      f.enabled === false ? 'no' : 'yes',
    )}
    ${field('priority', 'Priority', f.priority || 10, 'type="number" required min="1" max="999"')}
-   ${field('seconds', 'Seconds per slide', f.seconds || 7, 'type="number" required min="5" max="20"')}
+   ${field('seconds', 'Seconds per slide', f.seconds || 6, 'type="number" required min="5" max="20"')}
    ${field('starts', 'Start date', f.starts || today, 'type="date" required')}
    ${field('ends', 'End date (optional)', f.ends, 'type="date"')}</div>
    <div class="previews">${sides

@@ -38,6 +38,7 @@ for (const [role, pages] of Object.entries(roles)) {
       const [method, name] = key.split(' ');
       const target =
         {
+          'banner-mode': 'banners',
           tmdb: 'films',
           maintenance: 'sales',
           validate: 'check-in',

@@ -4,7 +4,7 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
   const library = items.map(filmMedia);
   root.className = 'studio';
   root.innerHTML = `<div class="fs-tools"><div class="fs-search"><input type="search" role="combobox" aria-label="Search library and TMDB" aria-controls="fs-results" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="120" placeholder="Search library and TMDB…"><div id="fs-results" role="listbox" hidden></div></div>
- <select aria-label="Publication status"><option value="">All statuses</option><option>Published</option><option>Draft</option><option>Archived</option></select>
+ <select aria-label="Publication status"><option value="">All statuses</option><option>Published</option><option>Draft</option><option>Archived</option><option>Missing details</option><option>On sale</option></select>
  <select aria-label="Filter language"><option value="">All languages</option>${[
    ...new Set(items.map((f) => part(f, 1)).filter(Boolean)),
  ]
@@ -14,22 +14,41 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
  <button class="play" id="new-film">＋ Add film</button></div>
  <div class="fs-tabs"><button data-section="library" aria-pressed="true">My library</button><button data-section="discover">Discover</button><button data-section="trending">Trending</button><button data-section="upcoming">Upcoming</button></div>
  <div class="fs-shelf" hidden></div>
- <div class="fs-line"><strong aria-live="polite"></strong><button id="layout" aria-pressed="false">List view</button></div>
+ <div class="fs-line"><strong aria-live="polite"></strong><select id="film-sort" aria-label="Sort films"><option>Library order</option><option>Title</option><option>Release date</option><option>Most screenings</option></select><button id="layout" aria-pressed="false">List view</button></div>
  <div class="fs-grid"></div><small class="fs-credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</small><dialog aria-labelledby="fs-heading"></dialog>`;
   const find = (s) => root.querySelector(s),
     grid = find('.fs-grid'),
     dialog = find('dialog');
   const [query, status, language] = root.querySelectorAll('.fs-tools :is(input,select)');
+  const sort = find('#film-sort');
+  sort.onchange = render;
+  const missing = (f) => !parseInt(f.runtime) || !part(f, 1) || f.poster === f.fallback;
+  catalogReady
+    .then(() => {
+      if (root.contains(grid)) render();
+    })
+    .catch(() => {});
   function render() {
     const visible = library.filter(
       (f) =>
-        (!status.value || state(f) === status.value) &&
+        (!status.value ||
+          state(f) === status.value ||
+          (status.value === 'Missing details' && missing(f)) ||
+          (status.value === 'On sale' && showsFor(f).length)) &&
         (!language.value || part(f, 1) === language.value) &&
         [f.title, f.original_title, f.meta, f.director]
           .join(' ')
           .toLowerCase()
           .includes(query.value.trim().toLowerCase()),
     );
+    if (sort.selectedIndex)
+      visible.sort((a, b) =>
+        sort.selectedIndex === 1
+          ? a.title.localeCompare(b.title)
+          : sort.selectedIndex === 2
+            ? String(b.released || '').localeCompare(a.released || '')
+            : showsFor(b).length - showsFor(a).length,
+      );
     find('.fs-line strong').textContent =
       visible.length + ' film' + (visible.length === 1 ? '' : 's');
     grid.innerHTML =
@@ -38,7 +57,7 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
           (f) => `<article>
  <button class="fs-card" data-edit="${esc(f.id)}" aria-label="Edit ${esc(f.title)}">
  <span class="fs-cover"><img ${imageAttrs(f)}><span class="fs-badge ${state(f)}">${state(f)}</span></span>
- <span class="fs-caption"><strong>${esc(f.title)}</strong><small>${esc([part(f, 0), part(f, 1), f.runtime].filter(Boolean).join(' · '))}</small></span></button>
+ <span class="fs-caption"><strong>${esc(f.title)}</strong><small>${esc([part(f, 0), part(f, 1), parseInt(f.runtime) ? f.runtime : 'Runtime missing'].filter(Boolean).join(' · '))}</small><small>${showsFor(f).length ? showsFor(f).length + ' on sale · ' + showLabel(showsFor(f)[0]) : /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() ? 'Coming soon' : 'No shows on sale'}</small></span></button>
  <div class="fs-links">${state(f) === 'Published' ? `<a href="/admin/shows?film=${encodeURIComponent(f.id)}">Schedule</a><a href="/admin/banners?film=${encodeURIComponent(f.id)}">Banner</a>` : ''}
  <button data-edit="${esc(f.id)}">Edit</button></div></article>`,
         )
@@ -346,7 +365,7 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
  <label>Synopsis<textarea name="about" maxlength="1200" rows="4">${esc(f.about)}</textarea></label>
  <div class="fs-pair">${optional('director', 'Director', 180)}${optional('certificate', 'Local age rating', 30)}</div>
  ${optional('cast', 'Cast', 500)}${optional('original_title', 'Original title', 180)}${optional('trailer', 'YouTube trailer ID', 11)}
- </div><div class="fs-art"><div class="fs-preview"></div><div class="fs-wide"></div>
+ </div><div class="fs-art"><div class="fs-preview"></div><button type="button" id="frame-poster">Rotate & crop poster</button><div class="fs-wide"></div>
  <div class="fs-line"><b>Artwork</b><button type="button" id="fs-load">Load choices</button></div>
  <div class="fs-gallery" data-gallery="poster"></div><div class="fs-gallery" data-gallery="image"></div>
  <details><summary>Upload custom artwork</summary>
@@ -388,6 +407,13 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
     const existing = (id) => items.find((x) => source(x) === String(id) && x.id !== f.id);
     const uploads = {},
       changes = find('#fs-changes');
+    find('#frame-poster').onclick = () =>
+      framePoster(find('.fs-preview img').src, (data) => {
+        uploads.poster = data;
+        el('poster').value = '';
+        dirty = dirtyDetails = true;
+        preview();
+      });
     let processing = 0;
     form.querySelectorAll('[data-slot]').forEach((input) => {
       input.onchange = async () => {

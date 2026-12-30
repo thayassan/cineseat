@@ -12,7 +12,7 @@ async function adminApi(path, body) {
     body &&
     !result.error &&
     !result.step &&
-    ['banners', 'films', 'halls', 'shows', 'pricing'].includes(path)
+    ['banner-mode', 'banners', 'films', 'halls', 'shows', 'pricing'].includes(path)
   ) {
     catalogReady = loadCatalogue();
     await catalogReady.catch(() => {});

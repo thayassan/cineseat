@@ -43,13 +43,13 @@ staffPages['/admin/shows'] = (root, data, access, reload) => {
   const context = new URLSearchParams(location.search);
   const draftKey = 'cineseat:plan:' + access.organization_id + ':' + access.user_id;
   const options = rooms.map((h) => [h.id, h.name]);
-  root.innerHTML = `<div class="hs sp"><div class="hs-line"><div><b>Programme</b><small>Colombo time · updates every 15 seconds</small></div><div class="hs-actions">${btn('rules', 'Booking rules')}${btn('draft', 'Resume draft', localStorage.getItem(draftKey) ? '' : 'hidden')}${btn('new', '＋ Schedule movies', 'class="play"')}</div></div>
+  root.innerHTML = `<div class="hs sp"><div class="hs-line"><div><b>Programme</b><small><time class="now-clock"></time> Colombo time · updates every 15 seconds</small></div><div class="hs-actions">${btn('rules', 'Booking rules')}${btn('draft', 'Resume draft', localStorage.getItem(draftKey) ? '' : 'hidden')}${btn('new', '＋ Schedule movies', 'class="play"')}</div></div>
 <div class="sp-stats"></div><div class="sp-fields">
 ${field('search', 'Search', '', 'type="search" placeholder="Film or hall"')}
 ${selectField('room', 'Hall', [['*', 'All halls'], ...options])}
 ${selectField('language', 'Audio', ['All languages', ...new Set(items.map((s) => s.audio).filter(Boolean))])}
 ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'Sold out', 'Paused', 'Closed', 'Showing', 'Completed', 'Cancelled'])}</div>
-<div class="hs-line sp-tools"><div class="hs-actions">${btn('prev', '‹', 'aria-label="Previous date"')}<input aria-label="Programme date" name="day" type="date" min="${hallDay(today, -30)}" value="${today}">${btn('next', '›', 'aria-label="Next date"')}${btn('today', 'Today')}${btn('tomorrow', 'Tomorrow')}</div>
+<div class="hs-line sp-tools">${btn('reset', 'Reset filters')}<div class="hs-actions">${btn('prev', '‹', 'aria-label="Previous date"')}<input aria-label="Programme date" name="day" type="date" min="${hallDay(today, -30)}" value="${today}">${btn('next', '›', 'aria-label="Next date"')}${btn('today', 'Today')}${btn('tomorrow', 'Tomorrow')}</div>
 <div class="hs-actions"><select name="range" aria-label="Calendar range"><option>Day</option><option>Week</option><option>Month</option><option>Upcoming</option></select><select name="view" aria-label="Display"><option>Calendar</option><option>Grid</option><option>List</option></select></div></div>
 <p class="sp-msg" role="status"></p><div class="sp-board"></div>
 <div class="hs-actions">${btn('copyweek', 'Copy previous week')}${btn('export', 'Export CSV')}${btn('print', 'Print / PDF')}</div>
@@ -57,6 +57,44 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
   const dialog = find('dialog'),
     board = find('.sp-board'),
     msg = find('.sp-msg');
+  const preferences = 'programme:' + access.organization_id + ':' + access.user_id;
+  const fields = [
+    ...root.querySelectorAll('.sp-fields input,.sp-fields select,.sp-tools input,.sp-tools select'),
+  ];
+  const segments = [];
+  for (const select of root.querySelectorAll('.sp-tools select')) {
+    const group = document.createElement('div');
+    group.className = 'segments';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', select.getAttribute('aria-label'));
+    for (const option of select.options) {
+      const button = document.createElement('button');
+      button.textContent = option.text;
+      button.onclick = () => {
+        select.value = option.value;
+        render();
+      };
+      group.append(button);
+    }
+    select.after(group);
+    select.hidden = true;
+    segments.push(() =>
+      [...group.children].forEach((b, i) =>
+        b.setAttribute('aria-pressed', i === select.selectedIndex),
+      ),
+    );
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(preferences));
+    if (saved?.today === today)
+      for (const input of fields) {
+        if (
+          input.name in saved &&
+          (!input.options || [...input.options].some((o) => o.value === saved[input.name]))
+        )
+          input.value = saved[input.name];
+      }
+  } catch {}
   const val = (k) => find('[name="' + k + '"]').value;
   const day = () => val('day') || today;
   const days = () => (val('range') === 'Week' ? 7 : 1);
@@ -64,7 +102,38 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     find('[name=day]').value = d < hallDay(today, -30) ? hallDay(today, -30) : d;
     render();
   };
+  const localClock = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Colombo',
+  });
+  function openings(room, date) {
+    // Check all hall revisions, including screenings hidden by current filters.
+    const dayStart = Date.parse(date + 'T00:00:00+05:30'),
+      limit = dayStart + 86400000;
+    let cursor = Math.max(dayStart, Math.ceil(Date.now() / 60000) * 60000);
+    const gaps = [];
+    for (const s of items
+      .filter((s) => s.active && !s.cancelled && family(s.hall_id) === hallFamily(room))
+      .sort((a, b) => start(a) - start(b))) {
+      const begin = start(s),
+        end = begin + hallDuration(s) * 60000;
+      if (end <= cursor || begin >= limit) continue;
+      if (begin - cursor >= 3600000 && cursor > dayStart)
+        gaps.push(localClock.format(cursor) + '–' + localClock.format(begin));
+      cursor = Math.max(cursor, end);
+    }
+    return gaps.length ? '<small>Open gaps · ' + gaps.join(' · ') + '</small>' : '';
+  }
   function render() {
+    find('.now-clock').textContent = localClock.format(new Date());
+    segments.forEach((fn) => fn());
+    try {
+      sessionStorage.setItem(
+        preferences,
+        JSON.stringify({ today, ...Object.fromEntries(fields.map((f) => [f.name, f.value])) }),
+      );
+    } catch {}
     const d = day(),
       range = val('range'),
       mode = val('view'),
@@ -97,7 +166,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
       ['Booking value', money(total('value'))],
     ]);
     const card = (s) =>
-      `<button class="sp-card" data-id="${esc(s.id)}" draggable="${future(s) && !s.history}" data-state="${state(s)}">${poster(s)}<span><b>${esc(hallClock(s.time_label))} – ${s.ends_at ? hallTime(hallMinutes(s.time_label) + hallDuration(s)) : '?'}</b><strong>${esc(s.film)}</strong><small>${esc([s.hall, s.audio, s.format].filter(Boolean).join(' · '))}</small><small>${esc(s.show_date)} · ${s.sold}/${s.capacity} sold</small><em>${state(s)}</em>${future(s) && s.selling && s.capacity && s.sold / s.capacity < 0.2 && start(s) - Date.now() < 86400000 ? '<small>Below 20% · next 24h</small>' : ''}</span></button>`;
+      `<button class="sp-card" data-id="${esc(s.id)}" draggable="${future(s) && !s.history}" data-state="${state(s)}">${poster(s)}<span><b>${esc(hallClock(s.time_label))} – ${s.ends_at ? hallTime(hallMinutes(s.time_label) + hallDuration(s)) : '?'}</b><strong>${esc(s.film)}</strong><small>${esc([s.hall, s.audio, s.format].filter(Boolean).join(' · '))}</small><small>${esc(s.show_date)} · ${s.sold}/${s.capacity} sold</small><progress aria-label="Occupancy" max="${Number(s.capacity) || 1}" value="${Number(s.sold) || 0}"></progress><em>${state(s)}</em>${future(s) && s.selling && s.capacity && s.sold / s.capacity < 0.2 && start(s) - Date.now() < 86400000 ? '<small>Below 20% · next 24h</small>' : ''}</span></button>`;
     if (mode !== 'Calendar') {
       board.innerHTML = `<div class="sp-${mode}">${visible.map(card).join('') || notice('No matching shows.')}</div>`;
       return;
@@ -116,7 +185,7 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
                 const group = visible.filter(
                   (s) => s.show_date === date && family(s.hall_id) === hallFamily(h),
                 );
-                return `<div class="sp-lane" data-room="${esc(h.id)}" data-date="${date}"><div><strong>${esc(h.name)}</strong><small>${group.length} shown</small></div><div class="sp-Grid">${group.map(card).join('')}${date >= today ? btn('slot', '＋ Add show', 'class="sp-slot"') : ''}</div></div>`;
+                return `<div class="sp-lane" data-room="${esc(h.id)}" data-date="${date}"><div><strong>${esc(h.name)}</strong><small>${group.length} shown</small>${date >= today ? openings(h, date) : ''}</div><div class="sp-Grid">${group.map(card).join('')}${date >= today ? btn('slot', '＋ Add show', 'class="sp-slot"') : ''}</div></div>`;
               })
               .join('')}</section>`,
         )
@@ -228,6 +297,12 @@ ${selectField('status', 'Status', ['All statuses', 'On sale', 'Nearly full', 'So
     if (dialog.contains(b)) return;
     const a = b.dataset.do,
       lane = b.closest('.sp-lane');
+    if (a === 'reset') {
+      for (const input of fields)
+        if (input.options) input.selectedIndex = 0;
+        else input.value = input.defaultValue;
+      return render();
+    }
     if (b.dataset.id) return manage(items.find((x) => x.id === b.dataset.id));
     if (a === 'rules') return bookingRules();
     if (a === 'new' || a === 'slot')

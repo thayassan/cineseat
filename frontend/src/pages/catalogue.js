@@ -78,8 +78,8 @@ app.addEventListener('click', (event) => {
   }
 });
 function marketing() {
-  return `<section class="extras"><div><h2>Coming soon</h2><div class="tiles upcoming">${soon.map(([title, date], i) => `<article><h3>${esc(title)}</h3><p>${esc(date)}</p><button data-remind="${i}" aria-pressed="${reminders.has(title)}">${icon('bell')}${reminders.has(title) ? 'Reminder saved' : 'Remind me'}</button></article>`).join('')}</div></div>
- <div><h2>Offers</h2><p>Sample offers only. These do not apply at checkout.</p><div class="tiles">${offers.map(([title, copy]) => `<article><strong>${esc(title)}</strong><p>${esc(copy)}</p></article>`).join('')}</div></div></section>
+  return `<section class="extras" ${soon.length ? '' : 'hidden'}><div><h2>Coming soon</h2><div class="tiles upcoming">${soon.map(([title, date], i) => `<article><h3>${esc(title)}</h3><p>${esc(date)}</p><button data-remind="${i}" aria-pressed="${reminders.has(title)}">${icon('bell')}${reminders.has(title) ? 'Reminder saved' : 'Remind me'}</button></article>`).join('')}</div></div>
+ </section>
  <footer><div><strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong><p>Online cinema booking · Student demo</p></div><div class="row"><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund policy</a><a href="/admin/login">Staff sign in</a></div><p class="tmdb-credit"><img src="https://www.themoviedb.org/assets/2/v4/logos/var_1.svg" alt="TMDB" loading="lazy">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
 }
 function quickBook() {
@@ -96,34 +96,7 @@ function quickBook() {
     };
     return;
   }
-  area.innerHTML = `<div class="quick-title">${icon('ticket')}<div><strong>Quick booking</strong><small data-cinema>${esc(C.cinema || 'CineSeat')}</small></div></div>
- <form><label>Movie<select id="qfilm">${films.map((f, i) => `<option value="${i}">${esc(f.title)}</option>`).join('')}</select></label><label>Date<select id="qdate"></select></label><label>Showtime<select id="qt"></select></label><button class="play">Find seats ${icon('arrow')}</button></form>`;
-  const movie = q('#qfilm'),
-    day = q('#qdate'),
-    time = q('#qt');
-  day.onchange = () => {
-    time.replaceChildren(
-      ...showsFor(films[movie.value])
-        .filter((s) => s.date === day.value)
-        .map(
-          (s) =>
-            new Option([s.time, C.hallNames[s.hall], s.version].filter(Boolean).join(' · '), s.id),
-        ),
-    );
-  };
-  movie.onchange = () => {
-    day.replaceChildren(
-      ...[...new Set(showsFor(films[movie.value]).map((s) => s.date))].map(
-        (d) => new Option(dateLabel(d), d),
-      ),
-    );
-    day.onchange();
-  };
-  movie.onchange();
-  area.querySelector('form').onsubmit = (e) => {
-    e.preventDefault();
-    pick(films[movie.value].id, time.value);
-  };
+  bookingPicker(area, films);
 }
 function featuredFilms() {
   const chosen = (C.banners || [])
@@ -134,13 +107,29 @@ function featuredFilms() {
     })
     .filter(Boolean);
   const scheduled = C.films.filter((f) => showsFor(f).length);
-  return (chosen.length ? chosen : scheduled.length ? scheduled : C.films).slice(0, 10);
+  const pool =
+    C.bannerMode === 'Manual'
+      ? chosen
+      : C.bannerMode === 'Automatic'
+        ? scheduled
+        : [...chosen, ...scheduled.filter((f) => !chosen.some((x) => x.id === f.id))];
+  if (C.bannerMode === 'Smart' && pool.length < 2)
+    pool.push(
+      ...C.films.filter(
+        (f) =>
+          !pool.some((x) => x.id === f.id) &&
+          f.image !== f.fallback &&
+          !C.banners.some((b) => b.film === f.id),
+      ),
+    );
+  return (pool.length ? pool : C.bannerMode === 'Manual' ? [] : C.films).slice(0, 10);
 }
 function featureMarkup(films) {
   return `<section class="spotlight" aria-label="Featured films" aria-roledescription="carousel">
  ${films.map(() => '<div class="scene"></div>').join('')}
  <div class="feature-inner"><div class="feature-copy"></div>
  <div class="feature-actions"></div>
+ ${films.length > 1 ? `<div class="slide-picks">${films.map((f, i) => `<button data-slide="${i}" aria-label="Show ${esc(f.title)}"><img ${imageAttrs(f)}></button>`).join('')}</div>` : ''}
  <div class="transport" ${films.length === 1 ? 'hidden' : ''}><span class="number"></span><div class="track" aria-hidden="true">${films.map(() => '<i><b></b></i>').join('')}</div>
  <div class="transport-buttons glass"><button class="circle prev" aria-label="Previous film">${icon('left')}</button><button class="circle rotate"></button><button class="circle next" aria-label="Next film">${icon('right')}</button></div></div>
  <span class="sr announcement" aria-live="polite"></span></div></section>`;
@@ -152,18 +141,40 @@ raw.home = () => {
       'Now showing',
       '<p>No films available yet.</p><a href="/help">Booking help</a>',
     );
+  const available = C.films.filter((f) => showsFor(f).length);
+  const playing = available.length ? available : C.films;
+  const preferred = new Set(
+    C.films
+      .filter((f) => list.has(f.id))
+      .map((f) => part(f, 2))
+      .filter(Boolean),
+  );
+  const picks = available.filter((f) => !list.has(f.id) && preferred.has(part(f, 2))).slice(0, 4);
+  soon.splice(
+    0,
+    soon.length,
+    ...C.films
+      .filter(
+        (f) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() && !showsFor(f).length,
+      )
+      .map((f) => [f.title, dateLabel(f.released)]),
+  );
   const films = featuredFilms(),
     trailers = C.films.filter((f) => f.trailer);
   app.innerHTML =
-    featureMarkup(films) +
+    (films.length ? featureMarkup(films) : '<h1>Find a screening</h1>') +
     `<section class="quick glass" aria-label="Quick booking"></section>
  <div class="head"><h2>${C.films.some((f) => showsFor(f).length) ? 'Now showing' : 'Movies'}</h2>
- <div class="pills" aria-label="Language filter">${['All', ...languages()].map((l, i) => `<button aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+ <div class="pills" aria-label="Language filter">${['All', ...new Set(playing.map((f) => part(f, 1)).filter(Boolean))].map((l, i) => `<button aria-pressed="${i === 0}" class="${i === 0 ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
  <a href="/movies">View all ${icon('arrow')}</a></div><div class="cards" id="now"></div>
+ ${picks.length ? `<h2>Based on My List</h2><div class="cards">${picks.map(card).join('')}</div>` : ''}
  ${trailers.length ? `<h2>Latest trailers</h2><div class="clips">${trailers.map((f) => `<a class="clip" href="https://www.youtube.com/watch?v=${f.trailer}" target="_blank" rel="noopener noreferrer">${artwork(f)}<span>${icon('play')}</span><strong>${esc(f.title)}</strong></a>`).join('')}</div>` : ''}` +
     marketing();
-  rotateFeatures(q('.spotlight'), films);
+  if (films.length) rotateFeatures(q('.spotlight'), films);
   quickBook();
+  nextShows(q('#now'));
+  nextTicket(q('.quick'));
   const filters = app.querySelectorAll('.head .pills button');
   filters.forEach(
     (btn, i) =>
@@ -174,11 +185,11 @@ raw.home = () => {
         });
         renderCards(
           q('#now'),
-          C.films.filter((f) => !i || part(f, 1) === btn.textContent),
+          playing.filter((f) => !i || part(f, 1) === btn.textContent),
         );
       }),
   );
-  renderCards(q('#now'), C.films);
+  renderCards(q('#now'), playing);
   app.querySelectorAll('[data-remind]').forEach(
     (btn) =>
       (btn.onclick = () => {
@@ -220,6 +231,9 @@ raw.movies = () => {
  <label>Sort<select id="sort" onchange="filter()"><option value="">Featured</option><option value="az">Title A to Z</option></select></label>
  <button class="link" onclick="movies()">Clear filters</button></section>
  <div class="head"><div class="pills genres">${[...new Set(C.films.map((f) => part(f, 2)).filter(Boolean))].map((g) => `<button aria-pressed="false">${esc(g)}</button>`).join('')}</div><p id="count" role="status"></p></div><div class="cards" id="grid"></div>`;
+  q('#coming').hidden = !C.films.some(
+    (f) => /^\d{4}-\d{2}-\d{2}$/.test(f.released) && f.released > C.today() && !showsFor(f).length,
+  );
   q('#coming').onclick = () => {
     home();
     q('.upcoming')?.scrollIntoView({ block: 'center' });
@@ -304,3 +318,207 @@ raw.film = (id) => {
   dates.firstChild?.click();
   scrollTo(0, 0);
 };
+
+function bookingPicker(area, films, full = false) {
+  area.classList.add('picker');
+  area.innerHTML = `<button class="open-picker">${icon('ticket')} Quick booking ${icon('right')}</button>
+ <div class="choose-wrap"><div class="pick-heading"><strong>${full ? 'Showtimes' : 'Quick booking'}</strong><button class="close-picker">Close</button></div>
+ <div class="pick-top"><label>Movie<select id="qfilm">${films.map((f, i) => `<option value="${i}">${esc(f.title)}</option>`).join('')}</select></label>
+ <div class="pick-days" aria-label="Screening dates"></div></div>
+ <div class="pick-times"></div><div class="pick-total"><span aria-live="polite"></span><button class="play" disabled>Find seats ${icon('arrow')}</button></div></div>`;
+  const find = (s) => area.querySelector(s),
+    movie = find('select'),
+    days = find('.pick-days'),
+    times = find('.pick-times'),
+    submit = find('.play'),
+    info = find('.pick-total span'),
+    wrap = find('.choose-wrap');
+  const mobile = matchMedia('(max-width:700px)');
+  const sheet = document.createElement('dialog');
+  sheet.className = 'glass quick-sheet';
+  sheet.setAttribute('aria-label', 'Quick booking');
+  area.append(sheet);
+  const open = find('.open-picker');
+  open.onclick = () => {
+    sheet.append(wrap);
+    sheet.showModal();
+    refresh();
+  };
+  find('.close-picker').onclick = () => sheet.close();
+  sheet.onclose = () => area.prepend(wrap);
+  if (full) area.classList.add('full-picker');
+  let date = '',
+    selected = '',
+    version = 0,
+    loading = false;
+  movie.selectedIndex = Math.max(
+    0,
+    films.findIndex((f) => f.id === featuredFilms()[0]?.id),
+  );
+  const film = () => films[movie.selectedIndex];
+  function paint() {
+    const rows = [...times.children],
+      active = rows.find((x) => x.dataset.id === selected && !x.disabled);
+    for (const x of rows) x.setAttribute('aria-pressed', x === active);
+    submit.disabled = !active;
+    info.textContent = active
+      ? active.dataset.price
+      : rows.some((x) => !x.disabled)
+        ? 'Select another time'
+        : 'Try another date or movie';
+  }
+  function drawTimes() {
+    version++;
+    const shows = showsFor(film()).filter((s) => s.date === date);
+    times.innerHTML = shows
+      .map(
+        (s) =>
+          `<button disabled data-id="${esc(s.id)}"><b>${esc(hallClock(s.time))} · ${esc(C.hallNames[s.hall])}</b><small>${esc(s.version)}</small><small>Checking seats…</small></button>`,
+      )
+      .join('');
+    [...times.children].forEach((btn, i) => {
+      btn.show = shows[i];
+      btn.onclick = () => {
+        selected = btn.dataset.id;
+        paint();
+      };
+    });
+    selected = '';
+    submit.disabled = true;
+    info.textContent = shows.length ? 'Checking availability…' : 'No screenings on sale';
+    refresh();
+  }
+  function dates() {
+    const list = [...new Set(showsFor(film()).map((s) => s.date))];
+    if (!list.includes(date)) date = list[0];
+    days.replaceChildren(
+      ...list.map((d) => {
+        const btn = document.createElement('button');
+        btn.textContent = d === hallDay(C.today(), 1) ? 'Tomorrow' : dateLabel(d);
+        btn.setAttribute('aria-pressed', d === date);
+        btn.onclick = () => {
+          date = d;
+          for (const item of days.children) item.setAttribute('aria-pressed', item === btn);
+          drawTimes();
+        };
+        return btn;
+      }),
+    );
+    drawTimes();
+  }
+  async function refresh() {
+    if (loading === version) return;
+    const hasExpired = [...times.children].some(
+      (btn) => Date.parse(btn.show.deadline) <= Date.now() || btn.show.date < C.today(),
+    );
+    if (hasExpired) {
+      dates();
+      return;
+    }
+    const token = (loading = version);
+    const buttons = [...times.children];
+    await Promise.all(
+      buttons.map(async (btn) => {
+        const s = btn.show,
+          r = await api('/api/taken?show=' + encodeURIComponent(s.id));
+        if (token !== version || !area.isConnected) return;
+        const seats = C.seats(s.hall).filter((t) => !['X', 'E', '.'].includes(t.type));
+        const occupied = new Set([...(r.taken || []), ...(r.held || []), ...(r.blocked || [])]);
+        const free = seats.filter((t) => !occupied.has(t.id));
+        const closed = r.open === false || Date.parse(r.deadline || s.deadline) <= Date.now();
+        const low = free.length <= Math.max(3, seats.length * 0.1);
+        const label = r.error
+          ? 'Unavailable'
+          : closed
+            ? 'Sales closed'
+            : !free.length
+              ? 'Sold out'
+              : low
+                ? 'Almost full'
+                : free.length <= seats.length * 0.3
+                  ? 'Filling fast'
+                  : 'Available';
+        btn.disabled = !!r.error || closed || !free.length;
+        btn.lastElementChild.textContent =
+          label + (btn.disabled ? '' : ' · ' + free.length + ' left');
+        btn.dataset.level = btn.disabled
+          ? 'off'
+          : low
+            ? 'low'
+            : label === 'Available'
+              ? 'open'
+              : 'busy';
+        const prices = free
+          .map((t) =>
+            Number((s.fares || C.rates[s.hall] || C.prices)[t.type === 'W' ? 'S' : t.type]?.adult),
+          )
+          .filter(Number.isFinite);
+        btn.dataset.price = prices.length
+          ? 'Adults from ' + money(Math.min(...prices))
+          : 'Choose tickets';
+      }),
+    );
+    if (token !== version) return;
+    loading = false;
+    if (selected && buttons.find((b) => b.dataset.id === selected)?.disabled) {
+      selected = null;
+      info.textContent = 'This time is no longer available. Select another time.';
+      submit.disabled = true;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      return;
+    }
+    if (selected === '') selected = buttons.find((b) => !b.disabled)?.dataset.id || '';
+    paint();
+  }
+  movie.onchange = () => {
+    date = '';
+    dates();
+  };
+  submit.onclick = () => {
+    if (!submit.disabled && selected) {
+      if (!showsFor(film()).some((s) => s.id === selected)) {
+        dates();
+        notify('Sales have closed. Choose another time.');
+        return;
+      }
+      if (sheet.open) sheet.close();
+      pick(film().id, selected);
+    }
+  };
+  dates();
+  const timer = setInterval(() => {
+    if (!area.isConnected) return clearInterval(timer);
+    if (!document.hidden && (full || !mobile.matches || sheet.open)) refresh();
+  }, 15000);
+}
+function showtimePage() {
+  nav('calendar');
+  app.innerHTML =
+    '<h1>Showtimes</h1><section class="quick glass"></section><h2>Next screenings</h2>';
+  const scheduled = C.films.filter((f) => showsFor(f).length);
+  if (scheduled.length) bookingPicker(q('.quick'), scheduled, true);
+  else quickBook();
+  nextShows(app);
+}
+function nextShows(parent) {
+  const section = document.createElement('div');
+  section.className = 'next-shows';
+  for (const s of C.shows) {
+    const f = C.films.find((f) => s.film === f.id && showsFor(f).includes(s));
+    if (!f) continue;
+    const btn = document.createElement('button');
+    btn.innerHTML = `<img ${imageAttrs(f)}><span>${esc(f.title)}<small>${showLabel(s)} · ${esc(C.hallNames[s.hall])}</small><small>${esc(s.version)}</small></span>`;
+    btn.onclick = () => pick(f.id, s.id);
+    section.append(btn);
+    if (section.children.length === 6) break;
+  }
+  if (!section.childElementCount && parent === app) parent.lastElementChild.remove();
+  if (section.childElementCount) {
+    if (parent === app) parent.append(section);
+    else {
+      const title = document.createElement('h2');
+      title.textContent = 'Next screenings';
+      parent.after(title, section);
+    }
+  }
+}

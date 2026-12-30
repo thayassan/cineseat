@@ -276,6 +276,8 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   await visit('/admin');
   await page.getByText('Today’s counter sales').waitFor();
   await visit('/admin/banners');
+  await button('Save mode').click();
+  await page.getByText('Smart mode saved').waitFor();
   const art = await page.locator('.desk-heading').screenshot();
   await page
     .locator('[data-upload="desktop"]')
@@ -402,6 +404,13 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
             buffer: await page.screenshot(),
           });
           await page.locator('.fs-wide img').waitFor();
+          await page
+            .locator('[data-slot=poster]')
+            .setInputFiles({ name: 'art.png', mimeType: 'image/png', buffer: art });
+          await page.locator('.fs-preview img[src^="data:"]').waitFor();
+          await button('Rotate & crop poster').click();
+          await button('Rotate 90°').click();
+          await button('Use poster').click();
           await button('Save draft').click();
           await page.getByText('Changes saved.').waitFor();
           await search.fill('Island');
@@ -620,6 +629,19 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
   const go = (p) => page.goto('http://localhost:5173' + p);
   await go('/');
   const headline = page.locator('.spotlight h1');
+  await headline.waitFor();
+  assert.ok(
+    await page.evaluate(() => {
+      const saved = C.banners;
+      C.banners = [{ film: C.films[0].id }];
+      const smart = featuredFilms();
+      C.bannerMode = 'Manual';
+      const manual = featuredFilms();
+      C.banners = saved;
+      C.bannerMode = 'Smart';
+      return smart.length > 1 && manual.length === 1 && smart[0].id === manual[0].id;
+    }),
+  );
   const first = await headline.textContent();
   await page.waitForFunction(
     (t) => document.querySelector('.spotlight h1').textContent !== t,
@@ -645,6 +667,25 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     await check();
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await check();
+  await page.locator('[data-slide="1"]').click();
+  await page.locator('.pick-times button:enabled').first().waitFor();
+  if (process.env.STAFF_PREVIEW) {
+    await page.waitForTimeout(2600);
+    await page.screenshot({ path: process.env.STAFF_PREVIEW + '/home.png' });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button('Showtimes').click();
+  await page.locator('.full-picker .pick-times button:enabled').first().waitFor();
+  await check();
+  await button('Home').first().click();
+  await button('Quick booking').click();
+  await page.locator('#qfilm').click();
+  await page.locator('.choices button').first().click();
+  await check();
+  if (process.env.STAFF_PREVIEW)
+    await page.screenshot({ path: process.env.STAFF_PREVIEW + '/quick.png' });
   await button('Find seats').click();
   await page.locator('.map').waitFor();
   await page.goBack();

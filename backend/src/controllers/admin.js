@@ -24,6 +24,8 @@ const routes = {
   'POST security': [owners, 'own_cinema', 'security_change', 'action id'],
   'GET data-export': [owners, 'own_cinema', 'data-export'],
   'POST data-export': [owners, 'own_cinema', 'export', 'dataset'],
+  'POST banner-mode': [management, 'banner_mode', 'set_mode', 'mode'],
+  'GET banner-mode': [management, 'banner_mode', 'read', ''],
   'GET banners': [management, 'edit_banners', 'banners', 'id'],
   'POST banners': [
     management,

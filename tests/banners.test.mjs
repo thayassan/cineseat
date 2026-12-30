@@ -6,9 +6,21 @@ test('banner publishing respects the cinema, staff assurance and Colombo dates',
   const { users, org, other, rpc, root } = await fixture(t);
   const edit = (user, data, cinema = org) =>
     rpc(users[user], 'edit_banners', 'save_banner', data, cinema);
-  const active = async () => (await root.query('select active_banners($1) items', [org])).rows[0].items;
+  const active = async () =>
+    (await root.query('select active_banners($1) items', [org])).rows[0].items;
+  assert.equal((await rpc(users[1], 'banner_mode', 'read')).mode, 'Smart');
+  await assert.rejects(rpc(users[3], 'banner_mode', 'set_mode', { mode: 'Manual' }));
+  assert.equal((await rpc(users[1], 'banner_mode', 'set_mode', { mode: 'Manual' })).mode, 'Manual');
+  assert.equal((await rpc(users[1], 'banner_mode', 'read')).mode, 'Manual');
   const { items, today } = await rpc(users[1], 'edit_banners', 'banners');
-  const a = { id: items[0].id, enabled: true, seconds: 7, priority: 20, starts: today, ends: today };
+  const a = {
+    id: items[0].id,
+    enabled: true,
+    seconds: 7,
+    priority: 20,
+    starts: today,
+    ends: today,
+  };
   const b = { ...a, id: items[1].id, priority: 1 };
   for (const i of [2, 3, 5]) await assert.rejects(edit(i, a), { code: '42501' });
   await assert.rejects(edit(1, a, other), { code: '42501' });

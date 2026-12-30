@@ -61,6 +61,9 @@ function rotateFeatures(el, films) {
       bar.classList.toggle('current', i === index);
       bar.firstChild.style.transform = 'scaleX(' + (i < index ? 1 : 0) + ')';
     });
+    el.querySelectorAll('[data-slide]').forEach((btn, i) =>
+      btn.setAttribute('aria-pressed', index === i),
+    );
     const scene = photos[index];
     if (!scene.firstChild) scene.innerHTML = artwork(f, b, true);
     const next = (index + 1) % films.length;
@@ -87,6 +90,7 @@ function rotateFeatures(el, films) {
   render();
   if (films.length < 2) return;
   updatePlay();
+  el.querySelectorAll('[data-slide]').forEach((btn, i) => (btn.onclick = () => change(i - index)));
   control.onclick = () => {
     paused = !paused;
     updatePlay();
@@ -143,7 +147,7 @@ function rotateFeatures(el, films) {
       !pop.open &&
       !el.querySelector(':focus-visible:not(.rotate)')
     ) {
-      progress += dt / ((films[index].banner?.seconds || 7) * 1000);
+      progress += dt / ((films[index].banner?.seconds || 6) * 1000);
       if (progress >= 1) {
         index = (index + 1) % films.length;
         render();

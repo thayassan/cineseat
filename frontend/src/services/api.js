@@ -11,6 +11,7 @@ async function loadCatalogue() {
   const r = await api('/api/catalog');
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
   C.films.splice(0, C.films.length, ...r.films.map(filmMedia));
+  C.bannerMode = r.bannerMode || 'Smart';
   C.banners = r.banners || [];
   C.specs = Object.fromEntries((r.halls || []).map((h) => [h.id, h.specs || {}]));
   C.hallNames = Object.fromEntries((r.halls || []).map((h) => [h.id, h.name]));

@@ -23,6 +23,7 @@ async function route() {
       return checkoutPage(true);
     return customerMovieDetails();
   }
+  if (p === '/showtimes') return showtimePage();
   if (p === '/movies') return movies();
   if (p === '/my-list') return myList();
   if (p === '/') return home();

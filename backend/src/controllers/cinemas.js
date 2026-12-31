@@ -52,7 +52,11 @@ exports.directory = async (ctx) => {
   });
   if (error)
     throw new HttpError(error.code?.startsWith('PGRST30') ? 401 : 503, 'Unable to load cinemas.');
-  return ok(res, { cinemas: data, signup: !!(cfg.cinemaSignup && supabase.admin) });
+  return ok(res, {
+    cinemas: data,
+    signup: !!(cfg.cinemaSignup && supabase.admin),
+    monthly: cfg.payhereEnabled && !cfg.payhereSandbox && supabase.admin ? cfg.planPrice || null : null,
+  });
 };
 exports.create = async (ctx) => {
   if (!ctx.cfg.cinemaSignup || !ctx.supabase.admin)

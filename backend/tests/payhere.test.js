@@ -157,6 +157,26 @@ test('only verified form notifications reach settlement, browser writes still re
     });
   }
 });
+test('trial registration requires a verified account and works without paid renewals', async () => {
+  const { request, user, cfg, client, calls } = fixture();
+  const trial = config({ CINEMA_SIGNUP: '1' });
+  Object.assign(cfg, { cinemaSignup: trial.cinemaSignup, planPrice: trial.planPrice, payhereEnabled: trial.payhereEnabled });
+  const ctx = request({ name: 'Ocean', slug: 'ocean' });
+  client.rpc = async () => ({ data: [] });
+  await cinemas.directory(ctx);
+  assert.deepEqual(ctx.res.data, { cinemas: [], signup: true, monthly: null });
+  await assert.rejects(payhere.checkout(request({ kind: 'subscription', expected: 0 })), { status: 503 });
+  user.email_confirmed_at = null;
+  await assert.rejects(cinemas.create(ctx), { status: 403 });
+  assert.equal(calls.length, 0);
+  user.email_confirmed_at = 'verified';
+  await cinemas.create(ctx);
+  assert.deepEqual(calls, [
+    { name: 'open_cinema', params: { founder_id: user.id, label: 'Ocean', handle: 'ocean' } },
+  ]);
+  cfg.cinemaSignup = false;
+  await assert.rejects(cinemas.create(request({})), { status: 503 });
+});
 test('unknown cinema links never fall back or mutate another request', async () => {
   const { cfg } = fixture();
   const original = cfg.organizationId;

@@ -163,6 +163,7 @@ test('cinema links, signup, owner billing and PayHere return on phone and deskto
     await page.setViewportSize({ width, height: 850 });
     await visit('/business');
     await label('Cinema name').fill('Ocean Cinema');
+    await page.getByText(/Paid renewals are currently unavailable/).waitFor();
     assert.equal(await label('Short link').inputValue(), plan.slug);
     await capture('onboarding');
     await page.getByText('Create cinema', { exact: true }).click();
@@ -187,6 +188,12 @@ test('cinema links, signup, owner billing and PayHere return on phone and deskto
     await page.locator('.quick').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('cinema'), plan.slug);
   }
+  plan.monthly = null;
+  plan.gateway = null;
+  await visit('/admin/subscription' + cinema);
+  await page.getByText(/Paid renewals are currently unavailable/).waitFor();
+  assert.equal(await page.locator('#renew-plan').count(), 0);
+  await capture('trial-only');
   next = 'tickets';
   await page.setViewportSize({ width: 375, height: 812 });
   await page.evaluate(

@@ -23,6 +23,12 @@ services:
         sync: false
       - key: DEFAULT_ORGANIZATION_ID
         sync: false
+      - key: CINEMA_SIGNUP
+        value: "1"
+      - key: CINEMA_MONTHLY_LKR
+        value: "0"
+      - key: PAYHERE_ENABLED
+        value: "0"
       - key: PAYHERE_SANDBOX
         value: "1"
       - key: PAYHERE_MERCHANT_ID

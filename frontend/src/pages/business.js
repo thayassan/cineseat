@@ -22,7 +22,7 @@ async function cinemaDirectory() {
     `<div class="business">
  <label class="directory-search">${icon('search')}<input type="search" aria-label="Search cinemas" placeholder="Search by cinema name"></label>
  <div class="directory" aria-live="polite"></div>
- <a data-global href="/business">Run a cinema? Set up your workspace ${icon('arrow')}</a></div>`,
+ ${r.signup ? `<a data-global href="/business">Run a cinema? Set up your workspace ${icon('arrow')}</a>` : ''}</div>`,
   );
   const search = q('.directory-search input');
   search.oninput = () => {
@@ -54,7 +54,8 @@ async function startCinema() {
     `<div class="business start-cinema">
  <div class="plan-banner"><div><span class="biz-kicker">CineSeat for cinemas</span>
  <h2>14 days to try it</h2><p>Build your seating plan, schedule screenings and invite staff. Online bookings start in test mode.</p></div>
- <ul><li>No card required</li><li>One trial per account</li><li>Renew one month at a time</li></ul></div>
+ <ul><li>No card required</li><li>One trial per account</li><li>No automatic charges</li></ul></div>
+ ${settings.signup ? `<p>${settings.monthly ? 'Renew for ' + money(settings.monthly) + ' per month.' : 'Paid renewals are currently unavailable.'} When your trial expires, new sales pause. Existing tickets and check-in stay available.</p>` : ''}
  ${
    settings.error
      ? notice(settings.error)
@@ -168,13 +169,13 @@ staffPages['/admin/subscription'] = (root, info, access, reload) => {
  }</section>
  ${
    trial
-     ? `<section class="biz-block"><h2>Renew for one month</h2>
+     ? `<section class="biz-block"><h2>${monthly && gateway ? 'Renew for one month' : 'Renewals'}</h2>
  ${
    monthly && gateway
      ? `<p>One payment of ${money(monthly)}. Your month starts when current access ends or today if expired.</p>
  ${gateway === 'sandbox' ? notice('Test mode. No charge or extension of access.') : ''}
  <form id="renew-plan">${billingFields()}${submitButton((gateway === 'sandbox' ? 'Test renewal' : 'Pay ' + money(monthly)) + ' with PayHere')}<p role="status"></p></form>`
-     : notice('Renewal is unavailable. Contact CineSeat to set up billing.')
+     : '<p>Paid renewals are currently unavailable. When access expires, new sales pause. Existing tickets and check-in stay available.</p>'
  }</section>`
      : ''
  }</div>`;

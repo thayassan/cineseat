@@ -9,6 +9,8 @@ exports.cors = (cfg, req, res) => {
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST');
   }
   res.setHeader('Vary', 'Origin');
+  // Only the signed, cookie-independent provider callback may omit Origin.
+  if (req.method === 'POST' && req.url === '/api/payhere/notify') return;
   // CSRF defence: every write must come from a trusted origin
   if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && !allowed)
     throw new HttpError(403, 'Origin not allowed.');

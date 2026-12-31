@@ -24,11 +24,17 @@ async function account() {
 async function leave(a, everywhere = false) {
   const r = await call(a, { everywhere });
   if (r.error && r.status !== 401) return notify(r.error);
-  sessionStorage.removeItem('cinema-movie-filters');
-  sessionStorage.removeItem('cs-party');
+  for (const key of Object.keys(sessionStorage)) {
+    if (
+      /^(cs2|booking-result|continue-checkout|cs-party|cinema-movie-filters|resume-setup)(:|$)/.test(
+        key,
+      )
+    )
+      sessionStorage.removeItem(key);
+  }
+  sessionStorage.removeItem('start-cinema');
+  sessionStorage.removeItem('google-cinema');
   sessionStorage.removeItem('google-entry');
-  sessionStorage.removeItem('booking-result');
-  sessionStorage.removeItem('continue-checkout');
   last = '';
   S = null;
   list.clear();
@@ -36,7 +42,7 @@ async function leave(a, everywhere = false) {
   view = { v: 'account' };
   save(true);
   updateIdentity(null);
-  location.replace('/account');
+  location.replace(cinemaPath('/account'));
 }
 
 function profile(u) {
@@ -57,7 +63,7 @@ function profile(u) {
  ]
    .map(([id, label]) => `<a href="#${id}">${label}</a>`)
    .join('')}</div>
- <section id="my-bookings"><h2>My bookings</h2><div id="booking-list"></div></section>
+ <section id="my-bookings"><h2>My bookings</h2><p><span data-cinema>${esc(C.cinema || 'CineSeat')}</span> · <a href="/cinemas">Switch cinema</a></p><div id="booking-list"></div></section>
  <form id="profile-form" class="profile-grid">
  <section class="glass" id="personal"><h2>Personal details</h2>
  <div class="photo-editor"><div id="photo">${portrait(u)}</div><button type="button" id="upload-photo">Choose photo</button><button type="button" id="remove-photo" ${p.avatar ? '' : 'hidden'}>Remove</button><input type="file" hidden accept="image/jpeg,image/webp,image/png" id="photo-file"></div>

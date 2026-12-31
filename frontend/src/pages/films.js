@@ -440,7 +440,8 @@ staffPages['/admin/films'] = (root, { items }, access, reload) => {
       const data = Object.fromEntries(new FormData(form));
       for (const k of ['image', 'poster']) {
         if (uploads[k]) data[k] = 'data:image/webp;base64,' + uploads[k];
-        else if (/^\/api\/film-art\/[a-f0-9-]{36}$/.test(data[k])) data[k] = API + data[k];
+        else if (/^\/api\/film-art\/[a-f0-9-]{36}$/.test(data[k]))
+          data[k] = API + cinemaPath(data[k]);
         else if (!/^https:\/\/image\.tmdb\.org\/[a-zA-Z0-9_./-]+$/.test(data[k])) data[k] = '';
       }
       const media = filmMedia({ ...data, id: f.id }, 0);

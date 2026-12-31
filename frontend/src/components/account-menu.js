@@ -133,7 +133,7 @@ async function accountMenu() {
     }
     target.innerHTML = `<div class="user-head">${portrait(user)}<div><strong>${esc(accountName(user))}</strong><small>${esc(user.email)}</small>${user.verified ? '<small class="verified">✓ Email verified</small>' : ''}</div></div>
  ${b ? `<a class="user-ticket" href="/ticket/${encodeURIComponent(b.code)}">${f ? '<img ' + imageAttrs(f) + '>' : icon('ticket')}<span><small>YOUR NEXT VISIT</small><strong>${esc(b.film)}</strong>${showLabel(b)}${C.hallNames?.[b.hallId] ? ' · ' + esc(C.hallNames[b.hallId]) : ''} · ${esc(b.seats.join(', '))}<b>${labels[8]} →</b></span></a>` : ''}
- <div class="user-group">${row('ticket', labels[0], '/account#my-bookings', upcoming.length)}${row('list', labels[1], '/my-list', list.size)}${row('bell', labels[2], null, noticeCount())}</div>
+ <div class="user-group">${row('ticket', labels[0], '/account#my-bookings', upcoming.length)}${row('grid', 'Switch cinema', '/cinemas')}${row('list', labels[1], '/my-list', list.size)}${row('bell', labels[2], null, noticeCount())}</div>
  <div class="user-group">${row('account', labels[3], '/account#personal')}${row('settings', labels[4], '/account#preferences')}${row('shield', labels[5], '/account#security')}${row('help', labels[6], '/help')}</div>
  <div class="user-group">${row('exit', labels[7])}</div>`;
     target.querySelector('[data-command=bell]').onclick = () => {

@@ -11,6 +11,7 @@ async function loadCatalogue() {
   const r = await api('/api/catalog');
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
   C.films.splice(0, C.films.length, ...r.films.map(filmMedia));
+  if (r.salesMode) C.salesMode = r.salesMode;
   C.bannerMode = r.bannerMode || 'Smart';
   C.banners = r.banners || [];
   C.specs = Object.fromEntries((r.halls || []).map((h) => [h.id, h.specs || {}]));
@@ -53,6 +54,8 @@ function applyBrand(o) {
   if (!o) return;
   if (o.name === 'Default Cinema') o = { ...o, name: 'CineSeat' };
   C.cinema = o.name;
+  C.salesMode = o.mode;
+  document.querySelectorAll('[data-sales-note]').forEach((el) => (el.textContent = salesNote()));
   document.querySelectorAll('[data-cinema]').forEach((el) => (el.textContent = o.name));
   if (o.primary_color) document.documentElement.style.setProperty('--accent', o.primary_color);
   if (o.secondary_color) document.documentElement.style.setProperty('--bg', o.secondary_color);
@@ -96,7 +99,7 @@ async function refreshSession() {
 async function api(url, body, retried = false) {
   const version = refreshVersion;
   try {
-    const r = await fetch(API + url, {
+    const r = await fetch(API + cinemaPath(url), {
       credentials: 'include',
       ...(body && {
         method: 'POST',

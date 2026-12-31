@@ -1,6 +1,9 @@
 const routePath = () => location.pathname.replace(/\/+$/, '') || '/';
 async function route() {
   const p = routePath();
+  if (p === '/cinemas') return cinemaDirectory();
+  if (p === '/business') return startCinema();
+  if (p === '/payment/return' || p === '/payment/cancel') return paymentResult(p);
   if (p === '/auth/callback') return finishGoogle();
   if (p === '/admin' || p.startsWith('/admin/')) return admin();
   if (p === '/booking/result') return ticketPage(true);
@@ -14,7 +17,10 @@ async function route() {
   try {
     await catalogReady;
   } catch {
-    return staticPage('Catalogue unavailable', '<a href="/">Try again</a>');
+    return staticPage(
+      'Catalogue unavailable',
+      '<a href="/cinemas">Choose cinema</a> · <a href="/">Try again</a>',
+    );
   }
   if (routePath() !== p) return;
   if (p === '/checkout') return checkoutPage();

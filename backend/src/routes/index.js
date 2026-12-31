@@ -4,18 +4,28 @@ const booking = require('../controllers/booking'),
   { ok, HttpError } = require('../utils/respond');
 const admin = require('../controllers/admin');
 const payhere = require('../controllers/payhere');
+const cinemas = require('../controllers/cinemas');
 const ticket = require('../controllers/ticket');
 module.exports = async (ctx) => {
-  const { req, res, url, cfg, limit } = ctx,
+  const { req, res, url, limit } = ctx,
     route = req.method + ' ' + url.pathname;
-  limit(cfg, req, 'all', 300, 60000);
+  limit(ctx.cfg, req, 'all', 300, 60000);
   if (route === 'GET /api/health') return ok(res, { status: 'ok' });
+  if (route === 'POST /api/payhere/notify') return payhere.notify(ctx);
+  if (route === 'GET /api/cinemas') return cinemas.directory(ctx);
+  if (route === 'POST /api/cinemas') {
+    limit(ctx.cfg, req, 'new-cinema', 8, 600000);
+    return cinemas.create(ctx);
+  }
+  await cinemas.select(ctx);
+  const { cfg } = ctx;
+  if (route === 'GET /api/payhere/status') return payhere.status(ctx);
   if (route === 'GET /api/tenant') {
     const { data, error } = await ctx.supabase.db.rpc('cinema_identity', {
       p_org: cfg.organizationId,
     });
     return ok(res, {
-      organization: data || null,
+      organization: data ? { ...data, slug: cfg.cinemaSlug, mode: cfg.salesMode } : null,
       error: error ? 'Organization unavailable.' : null,
     });
   }
@@ -26,7 +36,9 @@ module.exports = async (ctx) => {
       .eq('hidden', false)
       .eq('active', true)
       .eq('organization_id', cfg.organizationId);
-    return ok(res, { films: error || (!data?.length && !cfg.prod) ? films.list() : data || [] });
+    return ok(res, {
+      films: !cfg.prod && !cfg.cinemaSlug && !error && !data?.length ? films.list() : data || [],
+    });
   }
   const filmArt = /^GET \/api\/film-art\/([a-f0-9-]{36})$/.exec(route);
   if (filmArt && cfg.organizationId) {
@@ -85,11 +97,12 @@ module.exports = async (ctx) => {
     ]);
     const dbFilms = fs || [];
     return ok(res, {
-      films: fe || (!dbFilms.length && !cfg.prod) ? films.list() : dbFilms,
+      films: dbFilms,
       bannerMode: preference.data?.mode || 'Smart',
       banners: banners.data || [],
       halls: hs || [],
-      shows: ss || [],
+      shows: ['expired', 'off'].includes(cfg.salesMode) ? [] : ss || [],
+      salesMode: cfg.salesMode,
       error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,
     });
   }

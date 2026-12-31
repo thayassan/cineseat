@@ -87,3 +87,15 @@ export async function fixture(t) {
   };
   return { org, other, ids, users, root, rpc, asUser };
 }
+
+// Move both test slots out of the target window before shifting them together.
+// Otherwise the row-level overlap check can see the other slot's original time.
+export async function openSeededShows(root) {
+  await root.query(`
+    update shows set starts_at=starts_at+interval '3 days',ends_at=ends_at+interval '3 days'
+      where show_date=cs.today();
+    update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),
+      ends_at=now()+interval '11 hours'+(time_label::time-time '15:00')
+      where show_date=cs.today();
+  `);
+}

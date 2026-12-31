@@ -48,8 +48,8 @@ mast.innerHTML = `<div class="topline">
 <button class="profile-link" data-n="account" onclick="accountMenu()" aria-haspopup="dialog">${icon('account')}Account</button></div></div>
 <dialog class="popover" aria-labelledby="pop-title"><button class="circle" aria-label="Close" onclick="this.closest('dialog').close()">${icon('close')}</button><div id="pop-content"></div></dialog>`;
 async function openSection(id) {
-  if (id === 'calendar') return location.assign('/showtimes');
-  if (id === 'ticket') return location.assign('/account#my-bookings');
+  if (id === 'calendar') return location.assign(cinemaPath('/showtimes'));
+  if (id === 'ticket') return location.assign(cinemaPath('/account#my-bookings'));
   if (id === 'account') return accountMenu();
   const from = location.pathname;
   try {

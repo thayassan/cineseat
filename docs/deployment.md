@@ -49,6 +49,7 @@ Never commit these values or place service-role keys in the frontend.
 After the frontend and backend have public HTTPS URLs, configure:
 
 ```text
+PAYHERE_ENABLED=1
 PAYHERE_SANDBOX=1
 PAYHERE_MERCHANT_ID=...
 PAYHERE_MERCHANT_SECRET=...
@@ -57,7 +58,7 @@ PAYHERE_CANCEL_URL=https://your-cineseat-domain.com/payment/cancel
 PAYHERE_NOTIFY_URL=https://your-api.onrender.com/api/payhere/notify
 ```
 
-Before enabling live payments, implement and verify the notification webhook, signature validation, payment state transitions, refunds, and idempotency.
+Follow the [cinema setup and payment checks](cinema-commerce.md) for registration, plan pricing, ticket modes, callback verification and manual refunds.
 
 ## Release checklist
 

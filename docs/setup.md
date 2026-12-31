@@ -118,4 +118,4 @@ Use a development database first. The seed script creates Auth users and inserts
 3. Optionally upload a wide desktop image and a portrait mobile image. Choose PNG, JPEG or WebP up to 10 MB per file. The browser compresses the artwork before saving. Without a mobile image the desktop artwork is used. Select **Use default artwork** and save to clear an override.
 4. Check the homepage on a phone and a desktop. The first ten active banners appear in priority order. Without active banners, the slideshow selects films with screenings, then falls back to the catalogue. A single slide stays still. With multiple slides you can pause, swipe or use the arrows. Reduced motion starts paused.
 
-Saved films, reminders and the notification list are local to the browser tab. Offers are samples. Checkout creates test bookings without charging a card.
+Saved films, reminders and the notification list are local to the browser tab. Offers are samples. Checkout defaults to test bookings. See [cinema setup and payments](cinema-commerce.md) for onboarding, subscription renewals and PayHere.

@@ -4,6 +4,7 @@ const { ok, fail } = require('../utils/respond'),
 exports.taken = async ({ res, url, supabase, cfg }) => {
   const show = url.searchParams.get('show');
   if (!show || !cfg.organizationId) return fail(res, 400, 'Bad show.');
+  if (['off', 'expired'].includes(cfg.salesMode)) return ok(res, { open: false, taken: [] });
   const { data, error } = await supabase.db.rpc('checkout_status', {
     p_org: cfg.organizationId,
     p_show: show,
@@ -19,6 +20,11 @@ exports.checkout = async ({ req, res, supabase, cfg }, confirm = false) => {
   const op = dashboard ? 'dashboard' : confirm ? 'confirm' : args.release ? 'release' : 'reserve';
   if (!cfg.organizationId || (!dashboard && (!args.show || (op !== 'reserve' && !args.hold))))
     return fail(res, 400, 'Return to checkout to reserve seats.');
+  const mode = cfg.salesMode || 'demo';
+  if (op !== 'release' && !dashboard && mode !== 'demo') {
+    if (confirm || mode === 'off' || mode === 'expired')
+      return fail(res, 409, 'Online sales are unavailable. Please contact the cinema.');
+  }
   const { data, error } = await supabase
     .client(token)
     .rpc(confirm ? 'simulate' : 'checkout', { p_org: cfg.organizationId, op, args });
@@ -37,5 +43,5 @@ exports.checkout = async ({ req, res, supabase, cfg }, confirm = false) => {
       'Unable to verify this reservation. Check your bookings before retrying.',
     );
   }
-  ok(res, data);
+  ok(res, op === 'reserve' ? { ...data, mode } : data);
 };

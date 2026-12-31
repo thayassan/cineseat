@@ -14,12 +14,13 @@ module.exports = async ({ req, res, supabase, cfg }, code) => {
   const policy = cmd === 'policy';
   const { data, error } = policy
     ? await client.rpc('ticket_policy', { org_id: cfg.organizationId, settings: params })
-    : await client.rpc('my_ticket', { ref, cmd: cmd === 'pdf' ? 'read' : cmd, params });
+    : await client.rpc('cinema_ticket', {
+        p_org: cfg.organizationId,
+        ref,
+        cmd: cmd === 'pdf' ? 'read' : cmd,
+        params,
+      });
   if (error) {
-    if (req.method === 'GET') {
-      const staff = await client.rpc('customer_ticket', { p_code: ref });
-      if (staff.data) return ok(res, staff.data);
-    }
     return fail(
       res,
       error.code === 'PGRST301' ? 401 : 409,
@@ -35,7 +36,10 @@ module.exports = async ({ req, res, supabase, cfg }, code) => {
   }
   return ok(res, {
     ...data,
-    address: process.env.CINEMA_ADDRESS,
+    address:
+      data.cinemaSlug && data.cinemaSlug !== 'default-cinema'
+        ? data.cinema
+        : process.env.CINEMA_ADDRESS,
     support: process.env.CINEMA_SUPPORT,
     emailEnabled: tickets.enabled(),
     film_title: data.film,

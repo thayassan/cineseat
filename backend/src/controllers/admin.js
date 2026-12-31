@@ -9,6 +9,9 @@ const staff = ['owner', 'manager', 'counter'],
   owners = ['owner'];
 // Resource and method pairs are explicit. Only these RPCs can be reached.
 const routes = {
+  'GET subscription': [owners, 'cinema_business', 'subscription'],
+  'POST subscription': [owners, 'cinema_business', 'listing', 'listed'],
+  'GET billing': [owners, 'cinema_business', 'billing'],
   'GET staff': [owners, 'own_cinema', 'staff'],
   'POST staff': [owners, 'own_cinema', 'membership', 'id action email role'],
   'GET settings': [owners, 'own_cinema', 'settings'],
@@ -201,6 +204,12 @@ module.exports = async (ctx) => {
     if (/^22|^23/.test(error.code)) throw new HttpError(400, 'Check the information entered.');
     throw new HttpError(503, 'Unable to load or save cinema data. Try again.');
   }
+  if (fn === 'cinema_business')
+    return ok(res, {
+      ...data,
+      monthly: ctx.cfg.planPrice || null,
+      gateway: ctx.cfg.payhereEnabled ? (ctx.cfg.payhereSandbox ? 'sandbox' : 'live') : null,
+    });
   return ok(res, data);
 };
 module.exports.routes = routes;

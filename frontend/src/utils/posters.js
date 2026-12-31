@@ -21,7 +21,7 @@ const catalogueMedia = {
   king: ['King', 'tInyP783MTHruydmJMSo7mfag1U', 'mCeqj456ZX9ylpdgOfUAdffF8xM', '6AEju7_sZxg'],
 };
 function filmMedia(f, index) {
-  const resolve = (url) => (url?.startsWith('/api/film-art/') ? API + url : url);
+  const resolve = (url) => (url?.startsWith('/api/film-art/') ? API + cinemaPath(url) : url);
   f = { ...f, image: resolve(f.image), poster: resolve(f.poster) };
   const record = catalogueMedia[f.id];
   const [, wide, poster, trailer] = record?.[0] === f.title ? record : [];
@@ -41,7 +41,7 @@ function filmMedia(f, index) {
 const part = (f, i) => String(f.meta || '').split(' • ')[i] || '';
 function media(f, b = {}, portrait = false) {
   const kind = portrait && b.mobile ? 'mobile' : 'desktop';
-  if (b[kind] && b.revision) return API + '/api/banners/' + b.revision + '/' + kind;
+  if (b[kind] && b.revision) return API + cinemaPath('/api/banners/' + b.revision + '/' + kind);
   return f.image;
 }
 function artwork(f, b = {}, high = false) {

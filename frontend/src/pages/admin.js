@@ -33,12 +33,7 @@ const managementPages = [
   '/admin/reports',
   '/admin/audit-logs',
 ];
-const deferred = [
-  '/admin/billing',
-  '/admin/subscription',
-  '/admin/integrations',
-  '/admin/delete-organization',
-];
+const deferred = ['/admin/integrations', '/admin/delete-organization'];
 const ADMIN_PERMISSIONS = {
   counter: ['/admin', '/admin/sales', ...sharedStaff.slice(1)],
   manager: managementPages,
@@ -49,11 +44,15 @@ const ADMIN_PERMISSIONS = {
     '/admin/branding',
     '/admin/security',
     '/admin/data-export',
+    '/admin/subscription',
+    '/admin/billing',
     ...deferred,
   ],
 };
 const staffPages = {};
 const sectionIcon = {
+  billing: 'ticket',
+  subscription: 'calendar',
   sales: 'ticket',
   bookings: 'ticket',
   'check-in': 'check',
@@ -130,6 +129,7 @@ const staffGroups = [
   ['Operations', ['', 'sales', 'bookings', 'check-in']],
   ['Cinema', ['films', 'shows', 'halls', 'pricing', 'banners']],
   ['Insights', ['customers', 'reports']],
+  ['Business', ['subscription', 'billing']],
   ['Administration', ['staff', 'branding', 'settings', 'security', 'audit-logs', 'data-export']],
 ];
 function staffSidebar(links, page) {
@@ -149,7 +149,7 @@ function staffSidebar(links, page) {
 }
 function staffBar(role) {
   return `<div class="staff-bar">
-    <a href="/admin" class="staff-brand">${icon('ticket')}<strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong></a>
+    <a href="/cinemas" aria-label="Switch cinema" class="staff-brand">${icon('ticket')}<strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong>⌄</a>
     <button id="staff-find" aria-label="Find a staff page" aria-haspopup="dialog">${icon('search')}<span>Find a page</span></button>
     <a class="staff-public" href="/" target="_blank" rel="noopener">View site ${icon('arrow')}</a>
     <span class="staff-role">${icon('account')}${esc(role)}</span>
@@ -210,7 +210,15 @@ async function admin() {
     app.innerHTML = `<section class="admin-shell"><p role="alert">${esc(access.error)}</p><button onclick="admin()">Retry</button></section>`;
     return;
   }
-  if (path === '/admin/login') history.replaceState({}, '', '/admin');
+  if (path === '/admin/login') {
+    const setup = sessionStorage.getItem(cinemaKey('resume-setup'));
+    sessionStorage.removeItem(cinemaKey('resume-setup'));
+    history.replaceState(
+      {},
+      '',
+      cinemaPath(setup && access.role === 'owner' ? '/admin/subscription' : '/admin'),
+    );
+  }
   const page = routePath(),
     links = ADMIN_PERMISSIONS[access.role] || [];
   if (!links.includes(page)) return adminDenied();
@@ -228,7 +236,7 @@ async function admin() {
   if (innerWidth <= 840 && access.role !== 'counter') q('#toggle-desk').click();
   q('#staff-exit').onclick = async () => {
     const result = await api('/api/account/logout', {});
-    if (!result.error || result.status === 401) location.replace('/admin/login');
+    if (!result.error || result.status === 401) location.replace(cinemaPath('/admin/login'));
     else alert(result.error);
   };
   q('#reload-desk').onclick = () => loadDesk(access);

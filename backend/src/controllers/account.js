@@ -51,8 +51,11 @@ module.exports = async (ctx, action) => {
     return ok(res, data);
   }
   if (action === 'cancel') {
-    const { data, error } = await client.rpc('cancel_test_booking', {
-      p_code: String(body.code || ''),
+    const { data, error } = await client.rpc('cinema_ticket', {
+      p_org: ctx.cfg.organizationId,
+      ref: String(body.code || ''),
+      cmd: 'cancel',
+      params: {},
     });
     if (error) return fail(res, 409, 'This booking cannot be cancelled.');
     return ok(res, data);
@@ -82,6 +85,7 @@ module.exports = async (ctx, action) => {
         'code,email,total,created_at,status,payment_status,tender,shows(hall_id,show_date,starts_at,time_label,films(title)),booking_seats(seats(label))',
       )
       .eq('user_id', user.id)
+      .eq('organization_id', ctx.cfg.organizationId)
       .order('created_at', { ascending: false }),
   ]);
   if (profileError || bookingError)

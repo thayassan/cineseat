@@ -18,12 +18,22 @@ const manager = [
   'reports',
   'audit-logs',
 ];
-const upcoming = ['billing', 'subscription', 'integrations', 'delete-organization'];
+const upcoming = ['integrations', 'delete-organization'];
 const roles = {
   customer: [],
   counter: [...common, 'sales'],
   manager,
-  owner: [...manager, 'staff', 'settings', 'branding', 'security', 'data-export', ...upcoming],
+  owner: [
+    ...manager,
+    'billing',
+    'subscription',
+    'staff',
+    'settings',
+    'branding',
+    'security',
+    'data-export',
+    ...upcoming,
+  ],
 };
 const context = { app: { addEventListener() {} }, addEventListener() {} };
 const permissions = vm.runInNewContext(

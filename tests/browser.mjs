@@ -1,7 +1,7 @@
 // Run after npm run build. A disposable PostgreSQL instance supplies all staff data.
 // Playwright intercepts requests in this browser only. No live Supabase traffic.
 import { chromium } from 'playwright';
-import { fixture } from './fixture.mjs';
+import { fixture, openSeededShows } from './fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -12,10 +12,7 @@ import admin from '../backend/src/controllers/admin.js';
 
 test('role access, counter sale, admission, manager and owner controls, phone checkout and ticket', async (t) => {
   const { org, ids, users, root, rpc } = await fixture(t);
-  // Keep the seeded matinees on sale even when tests run after showtime.
-  await root.query(
-    "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
-  );
+  await openSeededShows(root);
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const browser = await chromium.launch({
     executablePath: existsSync(chrome) ? chrome : undefined,
@@ -607,7 +604,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
     ]) {
       await visit('/admin/' + part);
       await check();
-      if (['billing', 'subscription', 'integrations', 'delete-organization'].includes(part))
+      if (['integrations', 'delete-organization'].includes(part))
         await page.locator('#admin-content').getByText('Coming soon').waitFor();
       else assert.equal(await page.getByText('Not built yet').count(), 0);
     }
@@ -959,9 +956,7 @@ test('role access, counter sale, admission, manager and owner controls, phone ch
         .locator('.desk-links a')
         .evaluateAll((links) => links.map((a) => a.pathname));
       const visible = allowed.filter(
-        (x) =>
-          !['/billing', '/subscription', '/integrations', '/delete-organization'].includes(x) ||
-          x === path,
+        (x) => !['/integrations', '/delete-organization'].includes(x) || x === path,
       );
       assert.deepEqual(links.sort(), visible.map((path) => '/admin' + path).sort());
       await check();

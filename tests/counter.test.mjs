@@ -1,14 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { fixture } from './fixture.mjs';
+import { fixture, openSeededShows } from './fixture.mjs';
 
 test('PostgreSQL • repeated seed, concurrent counter and online sales, ticket checks', async (t) => {
   const { org, other, ids, users, root, asUser, rpc } = await fixture(t);
-  // Keep the seeded matinees on sale even when tests run after showtime.
-  await root.query(
-    "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
-  );
+  await openSeededShows(root);
   const [, manager, counter, customer, second, outsider] = users;
   const desk = (c, op, args, o) => rpc(c, 'desk', op, args, o);
   const shows = (await desk(counter, 'sales')).items;

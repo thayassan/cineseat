@@ -61,7 +61,7 @@ function showPass(b, result) {
     result && active ? 'Booking confirmed' : 'Your ticket',
     `<div class="pass-wrap">
  <div class="pass-sheet glass">
- <div class="pass-top">${movie ? `<img ${imageAttrs(movie)}>` : ''}<div><small>${esc(C.cinema || 'CineSeat')} · ${esc(b.status)}</small><h2>${esc(b.film)}</h2>${esc([b.format, b.audio].filter(Boolean).join(' · '))}<p>${esc(b.date)} · ${esc(b.time)} Colombo<br>${esc(b.hall)}</p><b id="until"></b></div></div>
+ <div class="pass-top">${movie ? `<img ${imageAttrs(movie)}>` : ''}<div><small>${esc(b.cinema === 'Default Cinema' ? 'CineSeat' : b.cinema || C.cinema || 'CineSeat')} · ${esc(b.status)}</small><h2>${esc(b.film)}</h2>${esc([b.format, b.audio].filter(Boolean).join(' · '))}<p>${esc(b.date)} · ${esc(b.time)} Colombo<br>${esc(b.hall)}</p><b id="until"></b></div></div>
  ${ticketSummary(b)}<p>${active && !ended ? 'Present this code at entry. Arrive 15 minutes early.' : 'This pass is no longer valid for admission.'}</p></div>
  <div class="pass-tools"><h2>Ticket options</h2><div class="pass-actions">
  ${active && !ended ? action('zoom', 'Show QR') + action('pdf', 'Download PDF') + action('image', 'Save image') + action('print', 'Print') + action('ics', 'Add to calendar') : ''}

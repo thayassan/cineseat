@@ -80,10 +80,14 @@ app.addEventListener('click', (event) => {
 function marketing() {
   return `<section class="extras" ${soon.length ? '' : 'hidden'}><div><h2>Coming soon</h2><div class="tiles upcoming">${soon.map(([title, date], i) => `<article><h3>${esc(title)}</h3><p>${esc(date)}</p><button data-remind="${i}" aria-pressed="${reminders.has(title)}">${icon('bell')}${reminders.has(title) ? 'Reminder saved' : 'Remind me'}</button></article>`).join('')}</div></div>
  </section>
- <footer><div><strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong><p>Demo cinema · Test payments only</p></div><div class="row"><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund policy</a><a href="/admin/login">Staff sign in</a></div><p class="tmdb-credit"><img src="https://www.themoviedb.org/assets/2/v4/logos/var_1.svg" alt="TMDB" loading="lazy">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
+ <footer><div><strong data-cinema>${esc(C.cinema || 'CineSeat')}</strong><p data-sales-note>${esc(salesNote())}</p></div><div class="row"><a href="/help">Help</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund policy</a><a href="/cinemas">Cinemas</a><a data-global href="/business">For cinemas</a><a href="/admin/login">Staff sign in</a></div><p class="tmdb-credit"><img src="https://www.themoviedb.org/assets/2/v4/logos/var_1.svg" alt="TMDB" loading="lazy">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
 }
 function quickBook() {
   const area = q('.quick');
+  if (['expired', 'off'].includes(C.salesMode)) {
+    area.innerHTML = `<div class="quick-title">${icon('calendar')}<strong>${esc(salesNote())}</strong></div><a href="/cinemas">Switch cinema</a>`;
+    return;
+  }
   const films = C.films.filter((f) => showsFor(f).length);
   if (!films.length) {
     area.innerHTML = `<div class="quick-title">${icon('calendar')}<div><strong>No screenings scheduled yet</strong><small>Check back for new dates</small></div></div><form><label class="quick-search">${icon('search')}<input type="search" aria-label="Search catalogue" placeholder="Search for a movie"></label><button class="play">Browse movies ${icon('arrow')}</button></form>`;
@@ -139,7 +143,7 @@ raw.home = () => {
   if (!C.films.length)
     return staticPage(
       'Now showing',
-      '<p>No films available yet.</p><a href="/help">Booking help</a>',
+      '<p>No films available yet.</p><a href="/cinemas">Switch cinema</a> · <a href="/help">Booking help</a>',
     );
   const available = C.films.filter((f) => showsFor(f).length);
   const playing = (available.length ? available : C.films).slice(0, 5);
@@ -267,14 +271,17 @@ function filter() {
     q('#grid button').onclick = () => movies(true);
   }
   try {
-    sessionStorage.setItem('cinema-movie-filters', JSON.stringify({ lang, genre, sort, tab }));
+    sessionStorage.setItem(
+      cinemaKey('cinema-movie-filters'),
+      JSON.stringify({ lang, genre, sort, tab }),
+    );
   } catch {}
 }
 raw.movies = (clear = false) => {
   nav('movies');
   let saved = {};
   try {
-    if (!clear) saved = JSON.parse(sessionStorage.getItem('cinema-movie-filters')) || {};
+    if (!clear) saved = JSON.parse(sessionStorage.getItem(cinemaKey('cinema-movie-filters'))) || {};
   } catch {}
   const tabs = [
     ['all', 'All movies'],
@@ -402,7 +409,7 @@ raw.film = (id) => {
 function bookingPicker(area, films) {
   area.classList.add('picker');
   area.innerHTML = `<button class="open-picker">${icon('ticket')} Quick booking ${icon('right')}</button>
- <div class="choose-wrap"><div class="pick-heading"><strong>Quick booking</strong><div class="booking-mode" role="group" aria-label="Book by"><button aria-pressed="true">By movie</button><button aria-pressed="false">By date</button></div><button class="close-picker">Close</button></div>
+ <div class="choose-wrap"><div class="pick-heading"><div class="quick-cinema"><strong>Quick booking</strong><a href="/cinemas">Switch cinema</a></div><div class="booking-mode" role="group" aria-label="Book by"><button aria-pressed="true">By movie</button><button aria-pressed="false">By date</button></div><button class="close-picker">Close</button></div>
  <div class="pick-top"><label>Movie<select id="qfilm">${films.map((f, i) => `<option value="${i}">${esc(f.title)}</option>`).join('')}</select></label>
  <div class="pick-days" aria-label="Screening dates"></div></div>
  <div class="pick-times"></div><div class="pick-total"><span aria-live="polite"></span><button class="play" disabled>Find seats ${icon('arrow')}</button></div></div>`;

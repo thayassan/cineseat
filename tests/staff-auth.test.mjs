@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { fixture } from './fixture.mjs';
+import { fixture, openSeededShows } from './fixture.mjs';
 
 test('staff RPCs require the right Supabase sign-in method, live session and fresh owner verification', async (t) => {
   const { root, users, org, other, rpc } = await fixture(t);
@@ -37,10 +37,7 @@ test('staff RPCs require the right Supabase sign-in method, live session and fre
       .n,
     1,
   );
-  // Keep the seeded screenings open regardless of the test runner's local time.
-  await root.query(
-    "update shows set starts_at=now()+interval '9 hours'+(time_label::time-time '15:00'),ends_at=now()+interval '11 hours'+(time_label::time-time '15:00') where show_date=cs.today()",
-  );
+  await openSeededShows(root);
   const show = (await rpc(counter, 'desk', 'sales')).items[0].id;
   const sale = await rpc(counter, 'desk', 'sell', {
     show,

@@ -5,7 +5,7 @@
     "seed:test-users": "npm --prefix backend run seed:test-users",
     "test": "npm --prefix backend test && node --test tests/*.test.mjs",
     "build": "npm --prefix frontend run build",
-    "test:browser": "npm run build && node --test tests/browser.mjs tests/auth-browser.mjs"
+    "test:browser": "npm run build && node --test tests/browser.mjs tests/auth-browser.mjs tests/business-browser.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "^19.0.0-beta.20",

@@ -36,7 +36,7 @@ async function pick(f, s) {
   const previous = routePath();
   let party = { adult: 2, child: 0 };
   try {
-    const { adult, child } = JSON.parse(sessionStorage.getItem('cs-party') || '{}');
+    const { adult, child } = JSON.parse(sessionStorage.getItem(cinemaKey('cs-party')) || '{}');
     if (
       Number.isInteger(adult) &&
       Number.isInteger(child) &&
@@ -75,7 +75,10 @@ function count(k, d) {
   if (n < 0 || S.adult + S.child + d > 8 || S.adult + S.child + d < 1) return;
   S[k] = n;
   try {
-    sessionStorage.setItem('cs-party', JSON.stringify({ adult: S.adult, child: S.child }));
+    sessionStorage.setItem(
+      cinemaKey('cs-party'),
+      JSON.stringify({ adult: S.adult, child: S.child }),
+    );
   } catch {}
   while (S.seats.length > S.adult + S.child) {
     const group = C.group(C.seats(C.shows.find((s) => s.id === S.show).hall), S.seats.at(-1));
@@ -207,7 +210,7 @@ async function details() {
     panel.innerHTML =
       '<h2>Sign in to hold your seats</h2><p>Your selection is saved in this tab. Seats are reserved after sign-in, subject to availability.</p><button class="main">Sign in to reserve</button>';
     panel.querySelector('button').onclick = () => {
-      sessionStorage.setItem('continue-checkout', 'yes');
+      sessionStorage.setItem(cinemaKey('continue-checkout'), 'yes');
       account();
     };
     return;
@@ -231,13 +234,14 @@ async function details() {
       return `<div><span>${esc(id)} · ${adult ? 'Adult' : 'Child'}</span><span>${money(price)}</span></div>`;
     })
     .join('');
+  const gateway = ['sandbox', 'live'].includes(r.mode);
   panel.removeAttribute('aria-live');
   panel.innerHTML = `<div class="co-time"><div><b>Seats held for</b><small>Sales close ${salesClock(r.deadline)} · Colombo</small></div><strong class="co-clock" role="timer"></strong></div>
  <form><h2>Your details</h2><label>Email<input readonly value="${esc(r.email)}"></label>
- <div class="co-fields"><label>Name (optional)<input autocomplete="name" name="customer" maxlength="60" value="${esc(r.name)}"></label><label>Mobile (optional)<input autocomplete="tel" type="tel" name="mobile" maxlength="24" value="${esc(r.mobile)}"></label></div>
+ ${gateway ? billingFields(r.name, r.mobile) : `<div class="co-fields"><label>Name (optional)<input autocomplete="name" name="customer" maxlength="60" value="${esc(r.name)}"></label><label>Mobile (optional)<input autocomplete="tel" type="tel" name="mobile" maxlength="24" value="${esc(r.mobile)}"></label></div>`}
  <div class="co-cost">${rows}<div><span>Booking fee</span><span>LKR 0</span></div><div><b>Total</b><b>${money(total)}</b></div></div>
- <label>Simulated payment · No money will be taken<select name="outcome"><option value="success">Successful payment</option><option value="failed">Failed payment</option><option value="pending">Pending payment</option><option value="cancelled">Cancel payment and release seats</option></select></label><div role="alert"></div>
- <button class="main">Confirm (test booking)</button></form>`;
+ ${gateway ? `<p>${r.mode === 'sandbox' ? 'PayHere test checkout. No money will be taken.' : 'Complete payment on PayHere before the timer expires.'}</p>` : ` <label>Simulated payment · No money will be taken<select name="outcome"><option value="success">Successful payment</option><option value="failed">Failed payment</option><option value="pending">Pending payment</option><option value="cancelled">Cancel payment and release seats</option></select></label>`}<div role="alert"></div>
+ <button class="main">${gateway ? (r.mode === 'sandbox' ? 'Test payment' : 'Pay ' + money(total)) + ' with PayHere' : 'Confirm (test booking)'}</button></form>`;
   const clock = q('.co-clock'),
     form = panel.querySelector('form'),
     submit = form.querySelector('button'),
@@ -265,6 +269,23 @@ async function details() {
     if (remaining() <= 0) return tick();
     busy = true;
     submit.disabled = true;
+    if (gateway) {
+      const label = submit.textContent;
+      submit.textContent = 'Opening PayHere…';
+      const problem = await payWithGateway({
+        ...Object.fromEntries(new FormData(form)),
+        expected: total,
+        kind: 'tickets',
+        hold: r.hold,
+      });
+      if (problem) {
+        error.textContent = problem;
+        busy = false;
+        submit.disabled = false;
+        submit.textContent = label;
+      }
+      return;
+    }
     submit.textContent = 'Confirming…';
     const result = await api('/api/book', {
       ...payload,
@@ -277,7 +298,7 @@ async function details() {
     if (result.simulation) {
       if (result.simulation === 'cancelled') {
         clearInterval(timer);
-        sessionStorage.removeItem('continue-checkout');
+        sessionStorage.removeItem(cinemaKey('continue-checkout'));
         S = null;
         save();
         panel.innerHTML =
@@ -301,11 +322,11 @@ async function details() {
       error.innerHTML = `${esc(result.error)} <a href="/account">Check my bookings</a>`;
       return;
     }
-    sessionStorage.setItem('booking-result', result.code);
-    sessionStorage.removeItem('continue-checkout');
+    sessionStorage.setItem(cinemaKey('booking-result'), result.code);
+    sessionStorage.removeItem(cinemaKey('continue-checkout'));
     S = null;
     view = { v: 'lastTicket' };
-    history.replaceState({}, '', '/booking/result');
+    history.replaceState({}, '', cinemaPath('/booking/result'));
     save();
     return ticketPage(true);
   };

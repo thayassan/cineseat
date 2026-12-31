@@ -2,13 +2,12 @@
 
 ## Scope
 
-Build role-based pages and access control first. PayHere, SaaS billing,
-subscription management, integrations, organization deletion, and platform
-admin are deferred and must be labelled **Coming soon** where referenced.
+CineSeat supports cinema-specific links, business registration, prepaid subscriptions
+and optional PayHere checkout. See [cinema setup](cinema-commerce.md).
+Organization deletion, other integrations and platform administration remain deferred.
 
-The current deployment uses one default cinema for public pages. Customers do
-not require `organization_id` on their profiles; bookings are associated with
-the selected/default cinema.
+Customer profiles are shared. Bookings and staff permissions belong to the selected
+cinema. Links without a cinema parameter use the original default cinema.
 
 ## Roles and routes
 
@@ -43,8 +42,9 @@ subscriptions, billing, or organization deletion.
 All manager routes plus `/admin/staff`, `/admin/settings`,
 `/admin/branding`, `/admin/security`, and `/admin/data-export`.
 
-Billing, subscription, integrations, and organization deletion routes must be
-visible only as **Coming soon** until their later phases are implemented.
+Owners can manage directory visibility and check access at `/admin/subscription`.
+They can review PayHere orders at `/admin/billing`. Integrations and organization
+deletion remain deferred.
 
 ## Access rules
 

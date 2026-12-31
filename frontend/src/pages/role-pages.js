@@ -17,7 +17,7 @@ async function checkoutPage(choose = false) {
     !C.films.some((f) => f.id === S.film) ||
     (!choose && !S?.seats?.length)
   ) {
-    history.replaceState({}, '', '/movies');
+    history.replaceState({}, '', cinemaPath('/movies'));
     return movies();
   }
   const path = routePath(),
@@ -44,7 +44,7 @@ async function checkoutPage(choose = false) {
     (id) => !S.taken.includes(id) && C.seats(show.hall).some((s) => s.id === id),
   );
   if (choose || S.seats.length !== S.adult + S.child) {
-    if (!choose) history.replaceState({}, '', '/movies/' + encodeURIComponent(S.film));
+    if (!choose) history.replaceState({}, '', cinemaPath('/movies/' + encodeURIComponent(S.film)));
     view = { v: 'draw' };
     draw();
     if (!choose)
@@ -57,7 +57,7 @@ async function checkoutPage(choose = false) {
 async function ticketPage(result = false) {
   const path = routePath();
   const code = result
-    ? sessionStorage.getItem('booking-result')
+    ? sessionStorage.getItem(cinemaKey('booking-result'))
     : decodeURIComponent(path.split('/').pop());
   if (!code)
     return staticPage(
@@ -90,10 +90,10 @@ function customerHelp() {
 function customerPolicy(title) {
   const text = {
     'Terms of service': `<h2>Using CineSeat</h2><p>Keep your email sign-in code private. Check the film, screening time, seats and total before confirming a booking. A selection alone does not reserve seats.</p>
- <h2>Admission</h2><p>Present your ticket for the cinema and date shown. A checked-in ticket cannot be used for a second entry. Online checkout is currently for testing and takes no payment.</p>
+ <h2>Admission</h2><p>Present your ticket for the cinema and date shown. A checked-in ticket cannot be used for a second entry. Check whether your cinema offers test or live checkout before confirming.</p>
  <p>[Add cinema operator details, conditions of entry and approved terms.]</p>`,
     'Privacy policy': `<h2>Information used</h2><p>CineSeat uses your email for sign-in and ticket retrieval. Your profile can include a name and mobile number. Counter bookings may include a name and phone number.</p>
- <h2>Where it goes</h2><p>Supabase provides authentication and booking storage. Brevo delivers sign-in emails. When enabled, Resend delivers ticket emails and reminders. If you choose Google, Google verifies your account and shares your email and basic profile with Supabase. Cinema staff can look up bookings for their cinema. Your current seat selection and saved list are stored in this browser tab.</p>
+ <h2>Where it goes</h2><p>Supabase provides authentication and booking storage. For PayHere payments, billing contact and order details are shared with PayHere. Brevo delivers sign-in emails. When enabled, Resend delivers ticket emails and reminders. If you choose Google, Google verifies your account and shares your email and basic profile with Supabase. Cinema staff can look up bookings for their cinema. Your current seat selection and saved list are stored in this browser tab.</p>
  <p>[Add retention periods, privacy contact and the procedure for data requests.]</p>`,
     'Refund policy': `<h2>Check your booking</h2><p>Open Account and review your ticket status. For a counter sale, keep the printed ticket. The counter records whether payment was cash or card. CineSeat does not process card charges or issue automatic refunds.</p>
  <h2>Request a review</h2><p>Contact the cinema with the screening date and booking reference. Never share your sign-in code or card details.</p>

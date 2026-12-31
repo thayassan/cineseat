@@ -35,7 +35,16 @@ async function authAction(card, action) {
   } catch {
     status.textContent = 'Unable to finish. Please try again.';
   } finally {
-    if(card.isConnected && status.textContent) motion(card,[{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],180);
+    if (card.isConnected && status.textContent)
+      motion(
+        card,
+        [
+          { transform: 'translateX(-4px)' },
+          { transform: 'translateX(4px)' },
+          { transform: 'translateX(0)' },
+        ],
+        180,
+      );
     delete card.dataset.busy;
     controls.forEach((el) => (el.disabled = false));
   }
@@ -52,6 +61,7 @@ function connectGoogle(card, staff) {
     authAction(card, async () => {
       const r = await call('google', { staff });
       if (r.error) return r;
+      sessionStorage.setItem('google-cinema', cinemaSlug);
       sessionStorage.setItem('google-entry', staff ? 'staff' : 'customer');
       save();
       location.assign(r.url);
@@ -61,20 +71,25 @@ async function finishGoogle() {
   const params = new URLSearchParams(location.search);
   const staff = sessionStorage.getItem('google-entry') === 'staff';
   sessionStorage.removeItem('google-entry');
-  history.replaceState({}, '', staff ? '/admin/login' : '/account');
+  sessionStorage.removeItem('google-cinema');
+  history.replaceState({}, '', cinemaPath(staff ? '/admin/login' : '/account'));
   app.innerHTML = '<p role="status">Completing Google sign-in…</p>';
   const r = await call('google-return', { code: params.get('code') });
   if (r.error) {
     const error = params.has('error') ? 'Google sign-in cancelled. You can try again.' : r.error;
     return staff ? adminLogin(error) : signIn(error);
   }
-  if (r.staff) return location.replace('/admin/login');
+  if (r.staff) return location.replace(cinemaPath('/admin/login'));
   customerSignedIn();
 }
 function customerSignedIn() {
-  if (sessionStorage.getItem('continue-checkout') && S?.seats?.length) {
-    sessionStorage.removeItem('continue-checkout');
-    return location.replace('/checkout');
+  if (sessionStorage.getItem('start-cinema')) {
+    sessionStorage.removeItem('start-cinema');
+    return location.replace('/business');
+  }
+  if (sessionStorage.getItem(cinemaKey('continue-checkout')) && S?.seats?.length) {
+    sessionStorage.removeItem(cinemaKey('continue-checkout'));
+    return location.replace(cinemaPath('/checkout'));
   }
   account();
 }
@@ -82,7 +97,7 @@ function signIn(message = '', email = '') {
   const card = authCard(
     'Sign in',
     `
-    <p>${sessionStorage.getItem('continue-checkout') ? 'Continue to checkout with your selected seats.' : 'Find your tickets and manage your bookings.'}</p>
+    <p>${sessionStorage.getItem(cinemaKey('continue-checkout')) ? 'Continue to checkout with your selected seats.' : 'Find your tickets and manage your bookings.'}</p>
     ${googleButton}
     <div class="auth-or">or use email</div>
     <form method="post">${emailField(false, email)}
@@ -99,11 +114,12 @@ function signIn(message = '', email = '') {
   });
 }
 function adminLogin(message = '', email = '') {
-  history.replaceState({ v: 'admin-login' }, '', '/admin/login');
+  if (routePath() === '/admin/subscription') sessionStorage.setItem(cinemaKey('resume-setup'), '1');
+  history.replaceState({ v: 'admin-login' }, '', cinemaPath('/admin/login'));
   const card = authCard(
     'Staff sign in',
     `
-    <p>Use your invited cinema account.</p>
+    <p>Use your invited cinema account. <a href="/cinemas">Switch cinema</a></p>
     <form method="post">${emailField(true, email)}
     <label>Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
     <button class="play">Sign in</button></form>

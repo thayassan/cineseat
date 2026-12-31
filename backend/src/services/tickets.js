@@ -30,13 +30,11 @@ exports.pdf = async (b) => {
     .text('Seats   ' + b.seats.join(', '), 28, 204)
     .text(b.adult + ' adult   /   ' + b.child + ' child      LKR ' + b.total, 28, 247);
   doc.moveTo(28, 280).lineTo(372, 280).dash(4).stroke('#83a3b9');
-  doc
-    .fontSize(10)
-    .text(process.env.CINEMA_ADDRESS || 'CineSeat', 28, 287, {
-      align: 'center',
-      height: 14,
-      ellipsis: true,
-    });
+  doc.fontSize(10).text(b.cinema || process.env.CINEMA_ADDRESS || 'CineSeat', 28, 287, {
+    align: 'center',
+    height: 14,
+    ellipsis: true,
+  });
   doc.image(png, 90, 304, { width: 220 });
   doc
     .font('Helvetica-Bold')
@@ -75,6 +73,7 @@ exports.start = (db) => {
               m.kind,
               b.film,
               b.date + ' ' + b.time + ' (Colombo)',
+              b.cinema,
               b.hall,
               'Seats ' + b.seats.join(', '),
               'LKR ' + b.total,
@@ -84,7 +83,8 @@ exports.start = (db) => {
                 : 'This ticket is no longer valid.',
               (process.env.TICKET_SITE || 'https://cineseat-lk.vercel.app') +
                 '/ticket/' +
-                encodeURIComponent(b.code),
+                encodeURIComponent(b.code) +
+                (b.cinemaSlug ? '?cinema=' + encodeURIComponent(b.cinemaSlug) : ''),
             ].join('\n'),
             attachments: valid
               ? [{ filename: 'CineSeat.pdf', content: (await exports.pdf(b)).toString('base64') }]

@@ -3,7 +3,7 @@ let view = { v: 'home' },
   restoring = false;
 let kept;
 try {
-  kept = JSON.parse(sessionStorage.getItem('cs2'));
+  kept = JSON.parse(sessionStorage.getItem(cinemaKey('cs2')));
   for (const id of kept?.list || []) list.add(id);
   for (const title of kept?.reminders || []) reminders.add(title);
   S = kept?.st?.S || null;
@@ -12,7 +12,7 @@ function save() {
   if (location.pathname.startsWith('/admin')) return;
   try {
     sessionStorage.setItem(
-      'cs2',
+      cinemaKey('cs2'),
       JSON.stringify({ st: { ...view, S }, list: [...list], reminders: [...reminders] }),
     );
     history.replaceState({ v: view.v }, '');
@@ -32,7 +32,7 @@ for (const name of [...Object.keys(paths), 'film', 'draw']) {
   window[name] = (...args) => {
     const path = paths[name] || '/movies/' + encodeURIComponent(name === 'film' ? args[0] : S.film);
     if (!restoring && (location.pathname !== path || (name === 'draw' && view.v === 'film')))
-      history.pushState({ v: name }, '', path);
+      history.pushState({ v: name }, '', cinemaPath(path));
     view = { v: name };
     save();
     const result = raw[name](...args);

@@ -163,6 +163,7 @@ if (
   location.pathname !== '/' &&
   location.pathname !== '/account' &&
   !location.pathname.startsWith('/admin') &&
+  !location.pathname.startsWith('/super-admin') &&
   !location.pathname.startsWith('/auth/')
 )
   accountSummary();

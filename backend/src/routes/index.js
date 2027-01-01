@@ -17,6 +17,7 @@ module.exports = async (ctx) => {
     limit(ctx.cfg, req, 'new-cinema', 8, 600000);
     return cinemas.create(ctx);
   }
+  if (url.pathname === '/api/super-admin') return require('../controllers/platform')(ctx);
   await cinemas.select(ctx);
   const { cfg } = ctx;
   if (route === 'GET /api/payhere/status') return payhere.status(ctx);
@@ -103,6 +104,7 @@ module.exports = async (ctx) => {
       halls: hs || [],
       shows: ['expired', 'off'].includes(cfg.salesMode) ? [] : ss || [],
       salesMode: cfg.salesMode,
+      map3d: cfg.map3d,
       error: fe || he || se ? 'Catalogue is temporarily unavailable.' : null,
     });
   }

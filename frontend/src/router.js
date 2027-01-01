@@ -1,6 +1,7 @@
 const routePath = () => location.pathname.replace(/\/+$/, '') || '/';
 async function route() {
   const p = routePath();
+  if (p === '/super-admin') return platformConsole();
   if (p === '/cinemas') return cinemaDirectory();
   if (p === '/business') return startCinema();
   if (p === '/payment/return' || p === '/payment/cancel') return paymentResult(p);

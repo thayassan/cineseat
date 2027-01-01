@@ -31,7 +31,7 @@ exports.select = async (ctx) => {
   const matchesGateway =
     cfg.payhereEnabled && supabase.admin && data.mode === (cfg.payhereSandbox ? 'sandbox' : 'live');
   const salesMode = matchesGateway || ['demo', 'expired'].includes(data.mode) ? data.mode : 'off';
-  ctx.cfg = { ...cfg, organizationId: data.id, cinemaSlug: data.slug, salesMode };
+  ctx.cfg = { ...cfg, organizationId: data.id, cinemaSlug: data.slug, map3d: data.map3d !== false, salesMode };
 };
 exports.user = async ({ req, supabase }) => {
   const token = tokenOf(req);

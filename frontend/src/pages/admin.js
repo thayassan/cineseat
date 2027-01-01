@@ -190,6 +190,12 @@ function connectStaffSearch(links) {
   };
 }
 
+function ownerAccessNotice(n) {
+ if(!n || (!n.paused && n.days>7))return '';
+ const description=n.paused?'New sales are paused':n.days<=0?'Access expired':`Access ends in ${n.days} day${n.days===1?'':'s'}`;
+ return `<div class="pa-owner-note" role="status">${description}. Existing tickets and check-in stay available. <a href="/admin/subscription">View plan</a></div>`;
+}
+
 function adminDenied() {
   app.innerHTML = `<section class="admin-shell"><div class="admin-card"><h1>Access denied</h1><p>Your role cannot use this page.</p><a href="/account">Account</a> · <a href="/admin">Dashboard</a></div></section>`;
 }
@@ -224,9 +230,10 @@ async function admin() {
   if (!links.includes(page)) return adminDenied();
   app.innerHTML = `${staffBar(access.role)}<section class="admin-shell desk"><aside>
  <div class="desk-tools"><p class="eyebrow">${esc(access.role)}</p><button class="circle" id="toggle-desk" aria-label="Toggle sidebar" aria-controls="staff-pages" aria-expanded="true">${icon('menu')}</button></div>
- <div class="desk-links" id="staff-pages">${staffSidebar(links, page)}</div>
+ <div class="desk-links" id="staff-pages">${access.platform ? '<a href="/super-admin" data-global aria-label="Super admin" title="Super admin">'+icon('shield')+'<span>Super admin</span></a>' : ''}${staffSidebar(links, page)}</div>
  <button id="staff-exit">Sign out</button></aside>
  <section class="admin-card"><div class="desk-heading"><h1>${staffLabel(page)}</h1><button id="reload-desk">${icon('refresh')}Refresh</button></div>
+ ${ownerAccessNotice(access.planNotice)}
  <div id="admin-content"></div></section></section>`;
   connectStaffSearch(links);
   q('#toggle-desk').onclick = () => {

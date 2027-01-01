@@ -19,6 +19,8 @@ test('cinema onboarding, directory, member access, trial and prepaid renewal', a
     rpc(user, 'cinema_business', op, args, cinema);
   await assert.rejects(business(manager, 'billing'));
   await assert.rejects(business(users[0], 'listing', { listed: true }));
+  await assert.rejects(business(owner, 'listing', { listed: true }), /approved/);
+  await root.query("update cs.cinema_plans set review='approved' where org=$1", [cinema]);
   const plan = await business(owner, 'listing', { listed: true });
   assert.equal(plan.mode, 'demo');
   assert.equal((await directory(customer)).length, 2);
@@ -51,6 +53,8 @@ test('only verified ticket settlement can allocate paid seats, once, during the 
     "update shows set show_date=cs.today()+45,starts_at=now()+interval '45 days',ends_at=now()+interval '45 days 2 hours' where id=$1",
     [s.id],
   );
+  // In this isolated fixture the seeded shows belong to the billable venue.
+  await root.query('update cs.platform_home set org=$1', [other]);
   await root.query("insert into cs.cinema_plans(org,sales) values($1,'live')", [org]);
   const selection = {
     show: s.id,

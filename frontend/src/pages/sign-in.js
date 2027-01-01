@@ -62,14 +62,18 @@ function connectGoogle(card, staff) {
       const r = await call('google', { staff });
       if (r.error) return r;
       sessionStorage.setItem('google-cinema', cinemaSlug);
-      sessionStorage.setItem('google-entry', staff ? 'staff' : 'customer');
+      sessionStorage.setItem(
+        'google-entry',
+        staff ? (routePath() === '/super-admin' ? 'platform' : 'staff') : 'customer',
+      );
       save();
       location.assign(r.url);
     });
 }
 async function finishGoogle() {
   const params = new URLSearchParams(location.search);
-  const staff = sessionStorage.getItem('google-entry') === 'staff';
+  const platform = sessionStorage.getItem('google-entry') === 'platform';
+  const staff = platform || sessionStorage.getItem('google-entry') === 'staff';
   sessionStorage.removeItem('google-entry');
   sessionStorage.removeItem('google-cinema');
   history.replaceState({}, '', cinemaPath(staff ? '/admin/login' : '/account'));
@@ -77,8 +81,10 @@ async function finishGoogle() {
   const r = await call('google-return', { code: params.get('code') });
   if (r.error) {
     const error = params.has('error') ? 'Google sign-in cancelled. You can try again.' : r.error;
+    if (platform) return location.replace('/super-admin?cancelled');
     return staff ? adminLogin(error) : signIn(error);
   }
+  if (r.staff && platform) return location.replace('/super-admin');
   if (r.staff) return location.replace(cinemaPath('/admin/login'));
   customerSignedIn();
 }

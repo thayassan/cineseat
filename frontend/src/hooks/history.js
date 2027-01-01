@@ -9,7 +9,7 @@ try {
   S = kept?.st?.S || null;
 } catch {}
 function save() {
-  if (location.pathname.startsWith('/admin')) return;
+  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/super-admin')) return;
   try {
     sessionStorage.setItem(
       cinemaKey('cs2'),

@@ -4,7 +4,8 @@
 
 CineSeat supports cinema-specific links, business registration, prepaid subscriptions
 and optional PayHere checkout. See [cinema setup](cinema-commerce.md).
-Organization deletion, other integrations and platform administration remain deferred.
+The [super admin dashboard](super-admin.md) at `/super-admin` manages registrations, trials, plans and owner reminders.
+Organization deletion and other integrations remain deferred.
 
 Customer profiles are shared. Bookings and staff permissions belong to the selected
 cinema. Links without a cinema parameter use the original default cinema.

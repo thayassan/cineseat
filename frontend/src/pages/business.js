@@ -65,7 +65,7 @@ async function startCinema() {
          ? `<form id="new-cinema"><p>You’ll be the owner as <strong>${esc(u.email)}</strong>. Staff access requires an authenticator.</p>
  ${field('name', 'Cinema name', '', 'required maxlength="60" minlength="2" placeholder="Ocean Cinema"')}
  ${field('slug', 'Short link', '', 'required maxlength="48" minlength="3" pattern="[a-z0-9]+(\\x2d[a-z0-9]+)*" placeholder="ocean-cinema"')}
- <small id="link-preview"></small><p>Your link works immediately. You can list the cinema in the directory when you’re ready.</p>
+ <small id="link-preview"></small><p>Your link works immediately. After approval you can list the cinema in the directory.</p>
  ${submitButton('Create cinema')}<p role="status"></p></form>`
          : '<p>Sign in with a verified email to create a cinema.</p><a id="start-signin" class="button main" href="/account">Sign in to get started</a>'
  }
@@ -141,13 +141,20 @@ async function payWithGateway(values) {
 }
 staffPages['/admin/subscription'] = (root, info, access, reload) => {
   const { trial, paidUntil, mode, monthly, gateway } = info;
-  const status = !trial
-    ? 'Original plan'
-    : mode === 'expired'
-      ? 'Expired'
-      : paidUntil
-        ? 'Active'
-        : 'Free trial';
+  const blocked = info.archived || info.suspended || info.review === 'rejected';
+  const status = blocked
+    ? 'Sales paused'
+    : info.status === 'Manual'
+      ? 'Manual access'
+      : info.status === 'Complimentary'
+        ? 'Complimentary access'
+        : !trial
+          ? 'Original plan'
+          : mode === 'expired'
+            ? 'Expired'
+            : paidUntil
+              ? 'Active'
+              : 'Free trial';
   const tasks = [
     ['halls', 'Build a hall', info.hasHall],
     ['films', 'Add a film', info.hasFilm],
@@ -156,14 +163,21 @@ staffPages['/admin/subscription'] = (root, info, access, reload) => {
   const site = location.origin + cinemaPath('/', info.slug);
   root.innerHTML = `<div class="business">
  <section class="plan-banner"><div><span class="biz-kicker">Cinema plan</span><h2>${status}</h2>
- <p>${trial ? (mode === 'expired' ? 'Sales paused. Existing tickets are still available.' : 'Access through ' + businessDate(paidUntil || trial)) : 'Existing access continues without a subscription.'}</p></div>
+ <p>${trial ? (mode === 'expired' || blocked ? 'Existing tickets and check-in remain available.' : 'Access through ' + businessDate(info.deadline || paidUntil || trial)) : 'Existing access continues without a subscription.'}</p></div>
  <div><strong>${trial && monthly ? money(monthly) + ' / month' : 'No automatic charges'}</strong><p>Online sales · ${esc({ demo: 'Test bookings', sandbox: 'PayHere test', live: 'PayHere', off: 'Paused', expired: 'Paused' }[mode] || 'Paused')}</p><a href="/admin/billing">Billing history ${icon('right')}</a></div></section>
+ ${info.platform ? '<a data-global href="/super-admin">Open super admin dashboard →</a>' : ''}
+ ${info.limits ? `<p>${esc(info.package)} · ${info.limits.halls || 'Unlimited'} halls · ${info.limits.staff || 'Unlimited'} staff</p>` : ''}
+ ${trial && !blocked && mode !== 'expired' && Date.parse(info.deadline) - Date.now() < 604800000 ? notice('Access ends soon. Contact CineSeat to arrange an extension.') : ''}
  <div><h2>Set up your cinema</h2><div class="setup-tasks">${tasks.map(([id, title, done]) => `<a href="/admin/${id}">${icon(done ? 'check' : sectionIcon[id])}<span>${title}</span><small>${done ? 'Done' : 'Open'} ${icon('right')}</small></a>`).join('')}</div></div>
  <section class="biz-block"><h2>Public link</h2><a target="_blank" rel="noopener" href="${esc(site)}">${esc(site)}</a>
  <button id="copy-site">Copy link</button>
  ${
    trial
-     ? `<p>${info.listed ? 'Listed in the cinema directory.' : 'Anyone with the link can visit. Your cinema is unlisted.'}</p>
+     ? info.archived || info.review === 'rejected'
+       ? notice('Directory access is paused. Contact CineSeat.')
+       : info.review === 'pending'
+         ? notice('Directory approval pending. Your direct link works now.')
+         : `<p>${info.listed ? 'Listed in the cinema directory.' : 'Anyone with the link can visit. Your cinema is unlisted.'}</p>
  <button id="listing">${info.listed ? 'Remove from directory' : 'List in directory'}</button><p role="status"></p>`
      : ''
  }</section>

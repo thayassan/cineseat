@@ -5,9 +5,6 @@ import tickets from '../backend/src/services/tickets.js';
 test('ticket ownership, seat changes, rollback, reschedule limit, notifications and cancellation', async (t) => {
   const { org, users, root, rpc } = await fixture(t);
   const [, manager, , customer, other] = users;
-  await root.query(
-    'alter table auth.users add column email_confirmed_at timestamptz default now()',
-  );
   const { films, halls, today } = await rpc(manager, 'manage_cinema', 'shows');
   const date = new Date(Date.parse(today) + 86400000 * 4).toISOString().slice(0, 10);
   const film = films[0].id,

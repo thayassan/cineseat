@@ -58,7 +58,7 @@ function seatSuggestion(layout, rows, types, free, current, preference) {
 function mountHallMap(root, show, title, current, onSeat) {
   const rows = show.rows || C.halls[show.hall],
     layout = show.rows ? C.layout(rows, show.specs) : C.seats(show.hall);
-  root.innerHTML = `<div class="hm-tools"><button data-mode="2d" aria-pressed="true">2D</button><button data-mode="3d">3D view</button><button data-mode="preview">Preview from seat</button><button aria-label="Zoom out" data-scale="-1">−</button><button aria-label="Zoom in" data-scale="1">+</button><button data-fit>Fit</button><button data-expand>Expand</button></div><div class="hm-view"></div>`;
+  root.innerHTML = `<div class="hm-tools"><button data-mode="2d" aria-pressed="true">2D</button>${window.core?.map3d === false ? '' : '<button data-mode="3d">3D view</button><button data-mode="preview">Preview from seat</button>'}<button aria-label="Zoom out" data-scale="-1">−</button><button aria-label="Zoom in" data-scale="1">+</button><button data-fit>Fit</button><button data-expand>Expand</button></div><div class="hm-view"></div>`;
   const area = root.querySelector('.hm-view');
   let scale = 40,
     mode = '2d',

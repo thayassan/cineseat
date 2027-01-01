@@ -87,7 +87,7 @@ async function guard(ctx, roles, op) {
   const org = ctx.cfg.organizationId;
   const access = await staffAccess(client, org);
   requireStaff(access, roles, op);
-  return { client, org, user, role: access.role };
+  return { client, org, user, role: access.role, access };
 }
 function validate(op, args, fields) {
   if (Object.keys(args).some((key) => !fields.split(' ').includes(key)))
@@ -132,8 +132,8 @@ module.exports = async (ctx) => {
   const route = routes[req.method + ' ' + url.pathname.slice('/api/admin/'.length)];
   if (!route) throw new HttpError(405, 'Unsupported admin operation.');
   const [roles, fn, op, fields = ''] = route;
-  const { client, org, user, role } = await guard(ctx, roles, op);
-  if (!fn) return ok(res, { role, organization_id: org, user_id: user.id });
+  const { client, org, user, role, access } = await guard(ctx, roles, op);
+  if (!fn) return ok(res, { role, organization_id: org, user_id: user.id, platform: access.platform, planNotice: access.planNotice });
   const args =
     req.method === 'GET'
       ? Object.fromEntries(url.searchParams)

@@ -11,6 +11,7 @@ async function loadCatalogue() {
   const r = await api('/api/catalog');
   if (!r.films) throw new Error(r.error || 'Catalogue unavailable');
   C.films.splice(0, C.films.length, ...r.films.map(filmMedia));
+  C.map3d = r.map3d !== false;
   if (r.salesMode) C.salesMode = r.salesMode;
   C.bannerMode = r.bannerMode || 'Smart';
   C.banners = r.banners || [];
